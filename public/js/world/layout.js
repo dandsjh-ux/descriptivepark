@@ -143,3 +143,16 @@ export function isLawn(x, z, margin = 0.8) {
 }
 
 export const groundY = (x, z) => heightAt(x, z);
+
+// the fox's stalk and the rabbit's escape: a trodden animal track through the meadow
+export const GLADE_TRACK = [[6, -84.2], [19.4, -85.7], [24.2, -86.2], [26.6, -90.6], [24.3, -95.2], [28.6, -100.3], [27, -107]];
+export function distToTrack(x, z, pts = GLADE_TRACK) {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}

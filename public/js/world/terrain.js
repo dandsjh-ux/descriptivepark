@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   WORLD_HALF, PARK_HALF, PATHS, PATH_HALF_W, streamCurve, STREAM_HALF_W, POND, PLAZA_R, SPOTS,
-  heightAt, distStream, distPath, pondDist, isLawn,
+  heightAt, distStream, distPath, pondDist, isLawn, distToTrack,
 } from './layout.js';
 import { canvasTex, mulberry32, rr, addWind, globalUniforms, smoothstep, fbm } from './util.js';
 
@@ -323,6 +323,8 @@ export function createGrass(quality = 1) {
       if (nearWater) hgt *= 1.5;
       const patch = fbm(x * 0.15, z * 0.15, 2);
       hgt *= 0.75 + patch * 0.9 + 0.25;
+      // trodden track where the fox and rabbit run
+      if (zone.n > 40000) hgt *= 0.35 + 0.65 * smoothstep(0.8, 2.6, distToTrack(x, z));
       dummy.position.set(x, y - 0.02, z);
       dummy.rotation.set(rr(-0.15, 0.15, r), r() * Math.PI * 2, rr(-0.15, 0.15, r));
       dummy.scale.set(1, hgt, 1);

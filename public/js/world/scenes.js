@@ -971,7 +971,7 @@ function buildGlade(ctx) {
         fox.group.visible = k < 0.98;
       }
       // ---- rabbit
-      const flee = act(t, 0.575, 2.4, D);
+      const flee = act(t, 0.575, 3.4, D);
       if (flee <= 0) {
         rabbit.group.visible = true;
         rabbit.group.position.set(R0.x, G(R0.x, R0.z), R0.z);

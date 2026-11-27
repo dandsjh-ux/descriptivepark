@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  heightAt, SPOTS, PLAZA_R, PARK_HALF, isLawn, distStream, pondDist, streamCurve, STREAM_HALF_W, POND, WATER_Y, distPath,
+  heightAt, SPOTS, PLAZA_R, PARK_HALF, isLawn, distStream, pondDist, streamCurve, STREAM_HALF_W, POND, WATER_Y, distPath, distToTrack,
 } from './layout.js';
+import { SCENES } from './paths.js';
 import { mat, mesh, mulberry32, rr, canvasTex, lumpify, paint, addWind, softDotTexture, globalUniforms, taperedTube, bakeGroup } from './util.js';
 import { createBasinWater } from './water.js';
 
@@ -524,17 +525,20 @@ export function createFlowers(quality = 1) {
   const r = mulberry32(64);
   const q = n => Math.floor(n * quality);
   const { x: gx, z: gz } = SPOTS.glade;
-  const inGlade = (rad = 27) => () => {
+  // keep flowers off the animal track and out of the camera's face along its float line
+  const camLine = [];
+  for (let t = 0; t <= 1; t += 0.01) { const p = SCENES[3].pos.at(t); camLine.push([p.x, p.z]); }
+  const inGlade = (rad = 22) => () => {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad;
     const x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
-    // patchy drifts of colour
-    return isLawn(x, z, 0.2) ? [x, z, 1.2] : null;
+    if (distToTrack(x, z) < 1.4 || distToTrack(x, z, camLine) < 1.6) return null;
+    return isLawn(x, z, 0.2) ? [x, z, 1.05] : null;
   };
   // glade wildflowers
-  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ffcc22', 0.5, 1.3), q(3400), inGlade(), ['#ffffff', '#fffaf0', '#fff2f6'], r));
-  g.add(scatterFlowers(poppyGeometry(), q(2000), inGlade(26), ['#e8352a', '#f04a2c', '#d92a2a', '#ff6a3a'], r));
+  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ffcc22', 0.45, 1.6), q(3400), inGlade(), ['#ffffff', '#fffaf0', '#fff2f6'], r));
+  g.add(scatterFlowers(poppyGeometry(), q(2000), inGlade(21), ['#e8352a', '#f04a2c', '#d92a2a', '#ff6a3a'], r));
   g.add(scatterFlowers(daisyGeometry('#ffffff', '#ff9a1a', 0.42, 1.1), q(2000), inGlade(), ['#ffd21f', '#ffe14a', '#f8c51a'], r)); // buttercups/yellow
-  g.add(scatterFlowers(bluebellGeometry(), q(1800), inGlade(28), ['#6b6be0', '#7d5fd6', '#8a8af0', '#a57de6'], r));
+  g.add(scatterFlowers(bluebellGeometry(), q(1800), inGlade(24), ['#6b6be0', '#7d5fd6', '#8a8af0', '#a57de6'], r));
   g.add(scatterFlowers(daisyGeometry('#ffffff', '#f6e04a', 0.32, 1.2), q(1200), inGlade(), ['#f7a1c4', '#ff8cc0', '#e98ad8'], r)); // pink campion
   // daisies & dandelions across the other lawns near camera paths
   const lawnNear = (cx, cz, rad) => () => {
