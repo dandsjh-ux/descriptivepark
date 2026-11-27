@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Willow Park · Descriptive Writing</title>
+  <meta name="description" content="Float through a spring park at golden hour, describe what you see, and vote for your classmates' best writing." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌳</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <div id="vignette"></div>
+
+  <!-- loading -->
+  <section id="loading" class="screen show">
+    <div class="loading-card">
+      <div class="logo">🌳</div>
+      <h1>Willow Park</h1>
+      <p class="tag">A golden-hour walk for writers</p>
+      <div class="bar"><div id="loadBar"></div></div>
+      <p id="loadText" class="muted">Opening the gates…</p>
+    </div>
+  </section>
+
+  <!-- home: create or join -->
+  <section id="home" class="screen">
+    <div class="card hero">
+      <div class="logo">🌳</div>
+      <h1>Willow Park</h1>
+      <p class="lede">Float through a spring park at golden hour. Describe each place you visit, then rate each other's writing.</p>
+      <div class="split">
+        <div class="pane">
+          <h2>🧑‍🏫 Host a game</h2>
+          <label class="field">
+            <span>Writing time per place</span>
+            <div class="range-row">
+              <input id="sceneSeconds" type="range" min="30" max="600" step="15" value="150" />
+              <output id="sceneSecondsOut">2:30</output>
+            </div>
+          </label>
+          <label class="field">
+            <span>Voting time per place</span>
+            <select id="voteSeconds">
+              <option value="0">Host moves on</option>
+              <option value="60">1 minute</option>
+              <option value="90">1½ minutes</option>
+              <option value="120">2 minutes</option>
+              <option value="180">3 minutes</option>
+            </select>
+          </label>
+          <button id="createBtn" class="btn primary big">Create a room</button>
+        </div>
+        <div class="pane">
+          <h2>✏️ Join a game</h2>
+          <p class="muted">Got a link from your teacher? Just open it. Or type the room code:</p>
+          <input id="joinCode" class="code-input" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false" />
+          <button id="joinCodeBtn" class="btn big">Join</button>
+        </div>
+      </div>
+      <p class="tiny muted">Five places · a fountain · a great oak · a stream · a wildflower glade · a duck pond</p>
+    </div>
+  </section>
+
+  <!-- player: pick an animal -->
+  <section id="pick" class="screen">
+    <div class="card pick-card">
+      <h1>Choose your animal</h1>
+      <p class="lede">Everyone will only see your animal. Your real name stays secret until the very end!</p>
+      <label class="field name-field">
+        <span>Your first name <em>(hidden until the end)</em></span>
+        <input id="playerName" maxlength="24" placeholder="e.g. Maya" autocomplete="off" />
+      </label>
+      <div id="animalGrid" class="animal-grid"></div>
+      <p id="pickError" class="error"></p>
+      <button id="joinBtn" class="btn primary big" disabled>Enter the park</button>
+    </div>
+  </section>
+
+  <!-- lobby (both) -->
+  <section id="lobby" class="screen">
+    <div class="card lobby-card">
+      <div id="hostLobby" class="host-only">
+        <p class="eyebrow">Share this link with your class</p>
+        <div class="link-row">
+          <input id="shareLink" readonly />
+          <button id="copyLink" class="btn">Copy</button>
+        </div>
+        <p class="room-code">Room code <strong id="roomCode">-----</strong></p>
+        <div class="host-settings">
+          <label>Writing time <select id="lobbySceneSeconds"></select></label>
+          <label>Voting <select id="lobbyVoteSeconds">
+            <option value="0">Host moves on</option>
+            <option value="60">1 min</option>
+            <option value="90">1½ min</option>
+            <option value="120">2 min</option>
+            <option value="180">3 min</option>
+          </select></label>
+        </div>
+      </div>
+      <div id="playerLobby" class="player-only">
+        <div class="me-badge"><span id="meEmoji">🦊</span></div>
+        <h1>You are the <span id="meAnimal">Fox</span></h1>
+        <p class="lede">Waiting for your teacher to open the gates…</p>
+      </div>
+      <h3><span id="playerCount">0</span> / 12 explorers</h3>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+      <button id="startBtn" class="btn primary big host-only" disabled>Open the gates ▶</button>
+      <div class="howto">
+        <div><b>1</b> Float through five places in the park</div>
+        <div><b>2</b> Describe each one in the writing box</div>
+        <div><b>3</b> Rate everyone's paragraphs with stars</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- in-game HUD -->
+  <section id="hud" class="screen">
+    <div class="topbar">
+      <div class="scene-pill">
+        <span id="sceneNum" class="num">1</span>
+        <div>
+          <div id="sceneTitle" class="title">The Fountain Gate</div>
+          <div class="timer-row"><div class="timer-bar"><div id="timerFill"></div></div><span id="timerText">2:30</span></div>
+        </div>
+      </div>
+    </div>
+    <div id="introCard" class="intro-card">
+      <div class="eyebrow" id="introEyebrow">Place 1 of 5</div>
+      <h1 id="introTitle">The Fountain Gate</h1>
+      <p id="introSub"></p>
+    </div>
+    <div id="pausedBadge" class="paused-badge">⏸ Paused by host</div>
+
+    <!-- writing box (players) -->
+    <div id="writer" class="writer player-only">
+      <div class="writer-head">
+        <div class="prompts" id="prompts"></div>
+        <div class="writer-tools">
+          <button id="wordsBtn" class="chip ghost" title="Word ideas">💡 Words</button>
+          <button id="collapseBtn" class="chip ghost" title="Hide the box">▾</button>
+        </div>
+      </div>
+      <div id="promptText" class="prompt-text"></div>
+      <div id="wordBank" class="word-bank"></div>
+      <textarea id="text" placeholder="Describe this place… What can you see, hear, smell and feel?" spellcheck="true"></textarea>
+      <div class="writer-foot">
+        <span id="wordCount">0 words</span>
+        <span id="saveState" class="muted">Saved</span>
+        <span class="me-mini"><span id="meMini">🦊</span></span>
+      </div>
+    </div>
+    <button id="expandBtn" class="expand-btn player-only">✏️ Show writing box</button>
+
+    <!-- host control panel -->
+    <aside id="hostPanel" class="host-panel host-only">
+      <div class="hp-head">
+        <span>Room <b id="hpCode"></b></span>
+        <button id="hpToggle" class="chip ghost">–</button>
+      </div>
+      <div id="hpBody">
+        <div class="hp-controls">
+          <button id="pauseBtn" class="btn small">⏸ Pause</button>
+          <button id="extendBtn" class="btn small">+30s</button>
+          <button id="nextBtn" class="btn small primary">Next ▶</button>
+        </div>
+        <div id="hpPlayers" class="hp-players"></div>
+      </div>
+    </aside>
+
+    <div class="controls-hint" id="controlsHint">🖱️ Drag to look around · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to drift (click the scene first) · <kbd>R</kbd> re-centre</div>
+  </section>
+
+  <!-- collecting -->
+  <section id="collecting" class="screen">
+    <div class="card small-card">
+      <div class="spinner"></div>
+      <h2>Gathering everyone's writing…</h2>
+    </div>
+  </section>
+
+  <!-- review / voting -->
+  <section id="review" class="screen">
+    <div class="topbar">
+      <div class="scene-pill">
+        <span id="revNum" class="num">1</span>
+        <div>
+          <div id="revTitle" class="title">The Fountain Gate</div>
+          <div class="sub" id="revSub">Rate each description</div>
+        </div>
+      </div>
+    </div>
+    <div class="review-card" id="reviewCard">
+      <div class="rc-head">
+        <span id="rcCounter">Paragraph 1 of 5</span>
+        <span id="rcProgress" class="muted"></span>
+      </div>
+      <div class="rc-body">
+        <button class="nav prev" id="rcPrev" aria-label="Previous">‹</button>
+        <blockquote id="rcText"></blockquote>
+        <button class="nav next" id="rcNext" aria-label="Next">›</button>
+      </div>
+      <div class="rc-foot">
+        <div id="stars" class="stars player-only"></div>
+        <div id="mineNote" class="mine-note">✏️ This one is yours — you can't rate it!</div>
+        <div id="hostVotes" class="host-only muted"></div>
+      </div>
+      <div id="rcDots" class="dots"></div>
+    </div>
+    <aside class="host-panel host-only">
+      <div class="hp-head"><span>Voting</span></div>
+      <p id="votersDone" class="muted"></p>
+      <div class="hp-controls">
+        <button id="revPause" class="btn small">⏸</button>
+        <button id="revNext" class="btn small primary">Next place ▶</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- results -->
+  <section id="results" class="screen">
+    <canvas id="confetti"></canvas>
+    <div class="card results-card">
+      <p class="eyebrow">The gates are closing…</p>
+      <h1>Final scores</h1>
+      <div id="podium" class="podium"></div>
+      <ol id="ranking" class="ranking"></ol>
+      <div id="bestWrap" class="best-wrap">
+        <h2>✨ Golden Quill paragraphs</h2>
+        <div id="best"></div>
+      </div>
+      <div class="host-only results-actions">
+        <button id="exportBtn" class="btn">⬇ Download all writing</button>
+        <button id="againBtn" class="btn primary">Play again</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- notices -->
+  <div id="toast" class="toast"></div>
+  <div class="corner-tools">
+    <button id="soundBtn" class="round" title="Sound">🔊</button>
+    <button id="fsBtn" class="round" title="Fullscreen">⛶</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

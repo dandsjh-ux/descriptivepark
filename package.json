@@ -1,0 +1,20 @@
+{
+  "name": "descriptive-park",
+  "version": "1.0.0",
+  "description": "Multiplayer three.js descriptive-writing game: float through a spring park at golden hour, describe each place, then vote on each other's paragraphs.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4",
+    "three": "^0.170.0"
+  }
+}
