@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvasTex } from './util.js';
+import { canvasTex, bakeGroup } from './util.js';
 
 /*
  * Stylised, articulated people built from primitives. Each person faces +Z.
@@ -154,6 +154,10 @@ export class Person {
     }
     this.addHair(o.hairStyle ?? 'short', hairMat, hr, o);
     if (o.hat) this.addHat(o.hat, hr, o);
+    mouth.userData.keep = true;
+    if (this.longHair) this.longHair.userData.keep = true;
+    bakeGroup(head);
+    head.traverse(m => { if (m.isMesh) m.castShadow = true; });
 
     // arms
     const armR = child ? 0.04 : 0.048;

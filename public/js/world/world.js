@@ -300,7 +300,7 @@ export class ParkWorld {
     // ---- animate scenes near the camera
     for (const s of this.scenes) {
       const d = Math.hypot(camPos.x - s.center.x, camPos.z - s.center.z);
-      const near = d < 160 || s.index === activeIndex;
+      const near = d < 115 || s.index === activeIndex || (transitionK < 1 && Math.abs(s.index - activeIndex) <= 1);
       s.group.visible = near;
       if (!near) continue;
       let t = 0.5;

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   heightAt, SPOTS, PLAZA_R, PARK_HALF, isLawn, distStream, pondDist, streamCurve, STREAM_HALF_W, POND, WATER_Y, distPath,
 } from './layout.js';
-import { mat, mesh, mulberry32, rr, canvasTex, lumpify, paint, addWind, softDotTexture, globalUniforms, taperedTube } from './util.js';
+import { mat, mesh, mulberry32, rr, canvasTex, lumpify, paint, addWind, softDotTexture, globalUniforms, taperedTube, bakeGroup } from './util.js';
 import { createBasinWater } from './water.js';
 
 const stoneTex = canvasTex(256, 256, (g, w) => {
@@ -146,7 +146,7 @@ export function createBench() {
     const armS = mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), ironMat);
     armS.position.set(sx, 0.57, 0.17); g.add(armS);
   }
-  return g;
+  return bakeGroup(g);
 }
 
 // ------------------------------------------------------------ Victorian lamp
@@ -161,7 +161,7 @@ export function createLamp(lit = true) {
   cap.position.y = 3.95; g.add(cap);
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.45, 6),
     new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb050', emissiveIntensity: lit ? 1.6 : 0.1, roughness: 0.3, transparent: true, opacity: 0.9 }));
-  lantern.position.y = 3.6; g.add(lantern);
+  lantern.position.y = 3.6; lantern.userData.keep = true; g.add(lantern);
   if (lit) {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
     glow.scale.setScalar(1.8);
@@ -169,7 +169,7 @@ export function createLamp(lit = true) {
     g.add(glow);
     g.userData.glow = glow;
   }
-  return g;
+  return bakeGroup(g);
 }
 
 // ------------------------------------------------------------ gates, fence, hedges
@@ -256,6 +256,7 @@ export function createGate(at, facing, { sign = null, openAmount = 1 } = {}) {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.45 }));
     glow.scale.setScalar(1.6); glow.position.copy(l.position); g.add(glow);
   }
+  bakeGroup(g);
   return { group: g, left, right };
 }
 
@@ -274,18 +275,18 @@ export function createFence() {
       posts.push([x, z]);
     }
   }
-  const postGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.7, 4);
+  const postGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.7, 3, 1, true);
   postGeo.translate(0, 0.85, 0);
   const inst = new THREE.InstancedMesh(postGeo, ironMat, posts.length);
   const d = new THREE.Object3D();
   posts.forEach(([x, z], i) => {
     d.position.set(x, heightAt(x, z), z); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
   });
-  inst.castShadow = true;
+  inst.castShadow = false;
   const g = new THREE.Group();
   g.add(inst);
   // hedge: lumpy boxes instanced along the inside of the fence
-  const hedgeGeo = lumpify(new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), 0.06, 3);
+  const hedgeGeo = lumpify(new THREE.BoxGeometry(1, 1, 1, 3, 2, 3), 0.06, 3);
   const hedgeMat = new THREE.MeshStandardMaterial({ color: '#3e6424', roughness: 1 });
   const hedgePts = [];
   for (const [sx, sz, nx, nz] of [[0, 1, 0, -1], [0, -1, 0, 1], [1, 0, -1, 0], [-1, 0, 1, 0]]) {
@@ -360,7 +361,7 @@ export function createBridge(at, angle, length = 7, width = 2.2, arch = 0.9) {
     }
     g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beam), 30, 0.09, 6), woodMat));
   }
-  return g;
+  return bakeGroup(g);
 }
 
 // ------------------------------------------------------------ houses beyond the east gate
@@ -405,7 +406,7 @@ export function createStreet() {
     const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.1), new THREE.MeshStandardMaterial({ color: ['#2c4c6c', '#7a2a2a', '#2f5a3a', '#e0c060'][i % 4], roughness: 0.5 }));
     door.position.set(-4.01, 1.05, 2.6); door.rotation.y = -Math.PI / 2; house.add(door);
     house.position.set(155, 0, z);
-    g.add(house);
+    g.add(bakeGroup(house));
   }
   // street lamps along the pavement
   for (let z = -10; z < 80; z += 18) {
@@ -422,18 +423,18 @@ export function createStreet() {
 // ------------------------------------------------------------ flowers
 function tulipGeometry() {
   const parts = [];
-  const stem = new THREE.CylinderGeometry(0.008, 0.01, 0.4, 4); stem.translate(0, 0.2, 0);
+  const stem = new THREE.CylinderGeometry(0.008, 0.01, 0.4, 3, 1, true); stem.translate(0, 0.2, 0);
   paint(stem, '#4f8a2a'); parts.push(stem);
   const leaf = new THREE.PlaneGeometry(0.05, 0.22); leaf.translate(0.02, 0.12, 0); leaf.rotateY(0.6);
   paint(leaf, '#5b9a30'); leaf.deleteAttribute('uv'); parts.push(leaf);
-  const head = new THREE.CylinderGeometry(0.045, 0.028, 0.08, 6, 1, true); head.translate(0, 0.44, 0);
+  const head = new THREE.CylinderGeometry(0.045, 0.028, 0.08, 6, 1, false); head.translate(0, 0.44, 0);
   paint(head, '#ffffff'); parts.push(head);
   return mergeGeometries(parts.map(p => { if (p.attributes.uv) p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }));
 }
 
 export function daisyGeometry(petalColor = '#ffffff', centerColor = '#ffcc22', stemH = 0.35, size = 1) {
   const parts = [];
-  const stem = new THREE.CylinderGeometry(0.005, 0.007, stemH, 3); stem.translate(0, stemH / 2, 0);
+  const stem = new THREE.CylinderGeometry(0.005, 0.007, stemH, 3, 1, true); stem.translate(0, stemH / 2, 0);
   paint(stem, '#4d7d26'); parts.push(stem);
   const petals = new THREE.CircleGeometry(0.04 * size, 8);
   // star-ify petals
@@ -444,30 +445,30 @@ export function daisyGeometry(petalColor = '#ffffff', centerColor = '#ffcc22', s
   }
   petals.rotateX(-Math.PI / 2 + 0.3); petals.translate(0, stemH, 0);
   paint(petals, petalColor); parts.push(petals);
-  const c = new THREE.SphereGeometry(0.014 * size, 5, 3); c.translate(0, stemH + 0.01, 0.003);
+  const c = new THREE.OctahedronGeometry(0.014 * size, 0); c.scale(1, 0.6, 1); c.translate(0, stemH + 0.01, 0.003);
   paint(c, centerColor); parts.push(c);
   return mergeGeometries(parts.map(p => { if (p.attributes.uv) p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }));
 }
 
 function poppyGeometry() {
   const parts = [];
-  const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.55, 3); stem.translate(0, 0.275, 0);
+  const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.55, 3, 1, true); stem.translate(0, 0.275, 0);
   paint(stem, '#5a8a2a'); parts.push(stem);
   // lower half of a sphere = a cup opening upward
-  const cup = new THREE.SphereGeometry(0.05, 7, 4, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58);
+  const cup = new THREE.SphereGeometry(0.05, 6, 3, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58);
   cup.scale(1, 0.8, 1); cup.translate(0, 0.6, 0);
   paint(cup, '#ffffff'); parts.push(cup);
-  const c = new THREE.SphereGeometry(0.012, 5, 3); c.translate(0, 0.585, 0); paint(c, '#1a1a1a'); parts.push(c);
+  const c = new THREE.OctahedronGeometry(0.012, 0); c.translate(0, 0.585, 0); paint(c, '#1a1a1a'); parts.push(c);
   return mergeGeometries(parts.map(p => { if (p.attributes.uv) p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }));
 }
 
 function bluebellGeometry() {
   const parts = [];
-  const stem = new THREE.CylinderGeometry(0.004, 0.005, 0.3, 3); stem.translate(0, 0.15, 0);
+  const stem = new THREE.CylinderGeometry(0.004, 0.005, 0.3, 3, 1, true); stem.translate(0, 0.15, 0);
   stem.rotateZ(0.08);
   paint(stem, '#4c7a26'); parts.push(stem);
-  for (let i = 0; i < 4; i++) {
-    const b = new THREE.ConeGeometry(0.014, 0.03, 5, 1, true); b.rotateX(Math.PI);
+  for (let i = 0; i < 3; i++) {
+    const b = new THREE.ConeGeometry(0.016, 0.034, 5, 1, true); b.rotateX(Math.PI);
     b.translate(0.02 + i * 0.006, 0.28 - i * 0.04, 0);
     paint(b, '#ffffff'); parts.push(b);
   }
@@ -530,11 +531,11 @@ export function createFlowers(quality = 1) {
     return isLawn(x, z, 0.2) ? [x, z, 1.2] : null;
   };
   // glade wildflowers
-  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ffcc22', 0.5, 1.3), q(4200), inGlade(), ['#ffffff', '#fffaf0', '#fff2f6'], r));
-  g.add(scatterFlowers(poppyGeometry(), q(2200), inGlade(26), ['#e8352a', '#f04a2c', '#d92a2a', '#ff6a3a'], r));
-  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ff9a1a', 0.42, 1.1), q(2600), inGlade(), ['#ffd21f', '#ffe14a', '#f8c51a'], r)); // buttercups/yellow
-  g.add(scatterFlowers(bluebellGeometry(), q(2600), inGlade(28), ['#6b6be0', '#7d5fd6', '#8a8af0', '#a57de6'], r));
-  g.add(scatterFlowers(daisyGeometry('#ffffff', '#f6e04a', 0.32, 1.2), q(1400), inGlade(), ['#f7a1c4', '#ff8cc0', '#e98ad8'], r)); // pink campion
+  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ffcc22', 0.5, 1.3), q(3400), inGlade(), ['#ffffff', '#fffaf0', '#fff2f6'], r));
+  g.add(scatterFlowers(poppyGeometry(), q(2000), inGlade(26), ['#e8352a', '#f04a2c', '#d92a2a', '#ff6a3a'], r));
+  g.add(scatterFlowers(daisyGeometry('#ffffff', '#ff9a1a', 0.42, 1.1), q(2000), inGlade(), ['#ffd21f', '#ffe14a', '#f8c51a'], r)); // buttercups/yellow
+  g.add(scatterFlowers(bluebellGeometry(), q(1800), inGlade(28), ['#6b6be0', '#7d5fd6', '#8a8af0', '#a57de6'], r));
+  g.add(scatterFlowers(daisyGeometry('#ffffff', '#f6e04a', 0.32, 1.2), q(1200), inGlade(), ['#f7a1c4', '#ff8cc0', '#e98ad8'], r)); // pink campion
   // daisies & dandelions across the other lawns near camera paths
   const lawnNear = (cx, cz, rad) => () => {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad;

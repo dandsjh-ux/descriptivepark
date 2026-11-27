@@ -416,7 +416,7 @@ function createTreeline() {
   }
   const geo = mergeGeometries(parts.map(p => { if (p.attributes.uv) p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }));
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true });
-  const count = 640;
+  const count = 460;
   const inst = new THREE.InstancedMesh(geo, mat, count);
   const dummy = new THREE.Object3D(), c = new THREE.Color();
   let k = 0, guard = 0;

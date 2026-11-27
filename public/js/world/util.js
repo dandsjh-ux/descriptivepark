@@ -220,3 +220,60 @@ export function addWind(material, { amount = 0.25, stiff = 2, mode = 'instanced'
   material.customProgramCacheKey = () => 'wind' + mode + amount + stiff + flutter;
   return material;
 }
+
+/**
+ * Merge all static meshes inside a group into one mesh per material (fewer draw calls).
+ * Sprites, points and anything flagged userData.keep stay as they are.
+ */
+export function bakeGroup(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const byMat = new Map();
+  const remove = [];
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.keep || o === group) return;
+    if (Array.isArray(o.material)) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const key = o.material;
+    if (!byMat.has(key)) byMat.set(key, { geos: [], cast: false, receive: false });
+    const e = byMat.get(key);
+    e.geos.push(g); e.cast ||= o.castShadow; e.receive ||= o.receiveShadow;
+    remove.push(o);
+  });
+  for (const o of remove) o.parent.remove(o);
+  for (const [m, e] of byMat) {
+    const merged = mergeGeometriesLite(e.geos);
+    const mm = new THREE.Mesh(merged, m);
+    mm.castShadow = e.cast; mm.receiveShadow = e.receive || true;
+    group.add(mm);
+  }
+  return group;
+}
+function mergeGeometriesLite(geos) {
+  let n = 0;
+  for (const g of geos) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  let o = 0;
+  for (const g of geos) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    uv.set(g.attributes.uv.array, o * 2);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Turn off shadow casting for everything in a group (tiny critters aren't worth a shadow draw). */
+export function noShadows(obj) {
+  obj.traverse(o => { o.castShadow = false; });
+  return obj;
+}

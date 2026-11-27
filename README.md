@@ -1,0 +1,69 @@
+# 🌳 Willow Park — a golden-hour descriptive-writing game
+
+A multiplayer **three.js** game for the classroom. The host (teacher) shares a link,
+students pick a cute animal nickname, then everyone floats through a spring park at
+golden hour — five places, each with its own little story — and writes a description of
+each one. At the end the scenes replay while everyone rates each paragraph out of five
+stars, and the final ranking reveals who was behind each animal.
+
+## The five places
+
+| # | Place | What happens |
+|---|-------|--------------|
+| 1 | **The Fountain Gate** | Float in through the gates under cherry blossom. Sparrows, a robin and a blue tit drink from the fountain rim (dip… tip head back… swallow), one bathes. An elderly couple sit on a bench — he tosses crumbs to the pigeons from a paper bag, she knits with red wool; their terrier dozes at their feet, a red balloon is tied to the bench. Petals and coins in the water. |
+| 2 | **The Great Oak** | Spiral up through a huge oak: a carved heart (“E + J 1962”), a bird box, a squirrel nibbling an acorn who dashes up the trunk, a nest of hungry chicks as their parent robin arrives with a worm, light shafts, and a kite tangled high in the branches. Then drift out through a gap in the leaves to overlook the park. |
+| 3 | **The Babbling Stream** | Glide just above the water: fish holding station in the current, dragonflies, water striders, a mayfly swarm, a kingfisher on a stick, and a boy in yellow wellies swiping at the water with his net (and coming up empty). |
+| 4 | **The Wildflower Glade** | Poppies, daisies, buttercups and bluebells ripple in gusts of wind with drifting dandelion seeds. A fox stalks and pounces at a rabbit that zig-zags away, while a couple on a picnic blanket watch and point. |
+| 5 | **The Duck Pond** | A mother duck leads her ducklings, a drake dabbles, a frog sits on a lily pad. The boy skims a stone (seven skips!), cheers, picks up his net and walks out of the east gate — turning to wave goodbye before heading home past the lit windows. |
+
+Everything is generated procedurally in code (no image/model/audio files) — including
+the ambient soundscape (wind, leaves, stream, fountain, birdsong, chicks, ducks).
+
+## How a game runs
+
+1. **Host** opens the site → *Create a room* (choose writing time per place and voting time).
+2. Share the link shown (e.g. `https://your-app.onrender.com/r/ABCDE`) — it brings students straight into the room.
+3. **Students** type their first name (kept secret) and pick one of 12 animals (🐰🦊🐼🐨🐧🦉🦔🦦🐱🐶🐥🐹).
+4. Host presses **Open the gates**. Each place starts with an 8-second float, then the writing timer runs.
+   Students can drag to look around and use **W A S D** (after clicking the scene) to drift a little.
+   The writing box has sense prompts (see / hear / smell / touch / feelings / simile…) and a word bank.
+   The host can pause, add 30 s, or skip ahead, and sees live word counts.
+5. **Voting**: each place replays in the background while paragraphs are shown one at a time,
+   anonymously. Students rate each one 1–5 ⭐ (they can't rate their own).
+6. **Results**: the ranking is revealed from last to first, names flip in next to their animals,
+   and the best-rated paragraph for each place is shown. The host can download all the writing as a text file.
+
+Drafts are saved continuously (server + browser), so refreshing the page or a dropped connection loses nothing.
+Rooms hold up to 12 players (one per animal) and live in server memory.
+
+## Run locally
+
+```bash
+npm install
+npm start          # http://localhost:3000
+```
+
+## Deploy on Render
+
+The repo includes a `render.yaml` blueprint.
+
+1. Push this repo to GitHub.
+2. In Render: **New → Blueprint**, pick the repo (or **New → Web Service** with
+   build command `npm install` and start command `npm start`).
+3. Health check path: `/healthz`. WebSockets work out of the box on Render.
+
+Notes: game state is in memory, so run a single instance. On Render's free plan the service
+sleeps when idle — open the site a minute before class so it has woken up.
+
+## Tech
+
+- `server.js` — Express + Socket.io. Rooms, phases (`lobby → scene ×5 → review → results`), server-authoritative timers, voting and scoring. three.js is served straight from `node_modules`.
+- `public/js/app.js` — UI, networking, writing box, voting carousel, results reveal.
+- `public/js/world/` — the park: `env.js` (sky, golden-hour light, bloom/grade), `terrain.js`, `water.js`, `trees.js` (incl. the Great Oak), `props.js`, `people.js`, `animals.js`, `paths.js` (camera choreography), `scenes.js` (the five scenes' actors and timelines), `world.js` (camera, transitions, adaptive quality).
+- `public/js/audio.js` — procedural Web Audio ambience.
+
+Scene choreography is a pure function of the shared scene clock, so every screen sees the
+same moment. Quality adapts automatically (bloom, resolution, shadows, grass density) when
+the frame rate drops.
+
+Debug view of any moment: `/?debug=1&scene=2&t=0.6` (scene index 0–4, `t` from 0 to 1).

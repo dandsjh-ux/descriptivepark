@@ -1,86 +1,96 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex } from './util.js';
 
 const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
 const sph = (r, mat, ws = 12, hs = 10) => {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), mat);
-  m.castShadow = true;
+  m.castShadow = false;
   return m;
 };
+const castAll = g => g.traverse(o => { if (o.isMesh) o.castShadow = true; });
 const eyeMat = M('#111', { roughness: 0.15 });
 
-// ------------------------------------------------------------ small songbird (sparrow / robin / blue tit / finch)
+// ------------------------------------------------------------ merged, vertex-coloured parts (few draw calls)
+const VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+const VCshiny = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 });
+/** geometry helper: returns a non-indexed geometry with a baked colour */
+function part(geo, color, { s = [1, 1, 1], r = [0, 0, 0], p = [0, 0, 0] } = {}) {
+  geo.scale(...s);
+  geo.rotateX(r[0]); geo.rotateY(r[1]); geo.rotateZ(r[2]);
+  geo.translate(...p);
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  const c = new THREE.Color(color);
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+function merged(parts, mat = VC, cast = false) {
+  const m = new THREE.Mesh(mergeGeometries(parts), mat);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  return m;
+}
+const SG = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
+
+// ------------------------------------------------------------ small songbird (sparrow / robin / blue tit / finch ...)
 export const BIRD_STYLES = {
   sparrow: { back: '#7a5a3c', belly: '#d8c8a8', head: '#8a6a48', beak: '#3a3028', cheek: '#c8b8a0' },
   robin: { back: '#6e5a40', belly: '#e0702a', head: '#6e5a40', beak: '#2a2420', cheek: '#e0702a' },
   bluetit: { back: '#6e9a4a', belly: '#f0d040', head: '#3a7ad0', beak: '#222', cheek: '#ffffff' },
   finch: { back: '#8a6a4a', belly: '#e8a070', head: '#5a6a8a', beak: '#9a8a7a', cheek: '#e8a070' },
   blackbird: { back: '#1e1e22', belly: '#26262a', head: '#1e1e22', beak: '#f0a020', cheek: '#1e1e22' },
+  kingfisher: { back: '#1a8ad8', belly: '#e8762a', head: '#1a7ac0', beak: '#151515', cheek: '#f4f0e8', longBeak: true, shiny: true },
+  pigeon: { back: '#8d8f9c', belly: '#9a9caa', head: '#7d8090', beak: '#3a3a3a', cheek: '#5c7a6a', neckSheen: true },
 };
 export class Bird {
   constructor(style = 'sparrow', scale = 1) {
     const s = BIRD_STYLES[style] ?? BIRD_STYLES.sparrow;
+    const mat = s.shiny ? VCshiny : VC;
     const g = this.group = new THREE.Group();
     g.scale.setScalar(scale);
     const body = this.body = new THREE.Group();
     body.position.y = 0.055;
     g.add(body);
-    const torso = sph(0.05, M(s.back));
-    torso.scale.set(0.85, 0.8, 1.25);
-    body.add(torso);
-    const belly = sph(0.046, M(s.belly));
-    belly.scale.set(0.8, 0.72, 1.1);
-    belly.position.set(0, -0.012, 0.012);
-    body.add(belly);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.006, 0.07), M(s.back));
-    tail.position.set(0, 0.012, -0.075);
-    tail.rotation.x = -0.35;
-    body.add(tail);
-    this.tail = tail;
-    // wings
+    const bodyParts = [
+      part(SG(0.05), s.back, { s: [0.85, 0.8, 1.25] }),
+      part(SG(0.046), s.belly, { s: [0.8, 0.72, 1.1], p: [0, -0.012, 0.012] }),
+      part(new THREE.BoxGeometry(0.035, 0.006, 0.07), s.back, { r: [-0.35, 0, 0], p: [0, 0.012 + 0.012, -0.075] }),
+      part(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4), '#a07a60', { p: [0.015, -0.043, 0.005] }),
+      part(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4), '#a07a60', { p: [-0.015, -0.043, 0.005] }),
+    ];
+    if (s.neckSheen) bodyParts.push(part(SG(0.032), '#5c8a72', { p: [0, 0.03, 0.04] }));
+    body.add(merged(bodyParts, mat));
+    this.tail = new THREE.Object3D(); // kept for API compatibility
     this.wings = [];
     for (const sx of [-1, 1]) {
       const pivot = new THREE.Group();
       pivot.position.set(sx * 0.036, 0.016, 0.0);
-      const w = sph(0.04, M(s.back));
-      w.scale.set(0.25, 0.5, 1.2);
-      w.position.set(sx * 0.008, -0.005, -0.012);
-      pivot.add(w);
+      pivot.add(merged([part(SG(0.04, 8, 6), s.back, { s: [0.25, 0.5, 1.2], p: [sx * 0.008, -0.005, -0.012] })], mat));
       body.add(pivot);
       this.wings.push(pivot);
     }
-    // head
     const neck = this.neck = new THREE.Group();
     neck.position.set(0, 0.03, 0.045);
     body.add(neck);
-    const head = sph(0.032, M(s.head));
-    head.position.set(0, 0.012, 0.012);
-    neck.add(head);
-    const cheekL = sph(0.016, M(s.cheek)); cheekL.position.set(0.02, 0.004, 0.022); neck.add(cheekL);
-    const cheekR = cheekL.clone(); cheekR.position.x = -0.02; neck.add(cheekR);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.026, 6), M(s.beak, { roughness: 0.4 }));
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.008, 0.052);
-    neck.add(beak);
-    for (const sx of [-1, 1]) {
-      const e = sph(0.0055, eyeMat, 6, 5);
-      e.position.set(sx * 0.024, 0.02, 0.03);
-      neck.add(e);
-    }
-    // legs
-    const legM = M('#a07a60');
-    for (const sx of [-1, 1]) {
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4), legM);
-      l.position.set(sx * 0.015, 0.012, 0.005);
-      g.add(l);
-    }
+    const headParts = [
+      part(SG(0.032), s.head, { p: [0, 0.012, 0.012] }),
+      part(SG(0.016, 8, 6), s.cheek, { p: [0.02, 0.004, 0.022] }),
+      part(SG(0.016, 8, 6), s.cheek, { p: [-0.02, 0.004, 0.022] }),
+      part(new THREE.ConeGeometry(0.009, s.longBeak ? 0.06 : 0.026, 6), s.beak, { r: [Math.PI / 2, 0, 0], p: [0, 0.008, s.longBeak ? 0.065 : 0.052] }),
+      part(SG(0.0055, 6, 5), '#111111', { p: [0.024, 0.02, 0.03] }),
+      part(SG(0.0055, 6, 5), '#111111', { p: [-0.024, 0.02, 0.03] }),
+    ];
+    neck.add(merged(headParts, mat));
     this.phase = Math.random() * 10;
   }
   /** amount 0..1 of head lowered to drink/peck */
   peck(amount) {
     this.body.rotation.x = amount * 0.55;
     this.neck.rotation.x = amount * 0.6;
-    this.tail.rotation.x = -0.35 - amount * 0.3;
   }
   /** birds drink by dipping, then tipping the head back to swallow */
   drink(t) {
@@ -111,23 +121,7 @@ export class Bird {
 
 // ------------------------------------------------------------ pigeon
 export class Pigeon extends Bird {
-  constructor() {
-    super('sparrow', 1.9);
-    const grey = M('#8d8f9c');
-    this.group.traverse(o => { if (o.isMesh && o.material !== eyeMat) o.material = grey; });
-    const neck = sph(0.03, M('#5c7a6a', { metalness: 0.4, roughness: 0.4 }));
-    neck.scale.set(1, 1, 0.9);
-    neck.position.set(0, 0.0, 0.0);
-    this.neck.add(neck);
-    const beak = this.neck.children.find(c => c.geometry?.type === 'ConeGeometry');
-    if (beak) beak.material = M('#3a3a3a');
-    // wing bars
-    for (const w of this.wings) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.05), M('#3a3a44'));
-      bar.position.set(0, 0.01, -0.02);
-      w.add(bar);
-    }
-  }
+  constructor() { super('pigeon', 1.9); }
 }
 
 // ------------------------------------------------------------ hungry chick
@@ -281,6 +275,7 @@ export class Squirrel {
       this.tailSegs.push(seg);
       parent = seg;
     }
+    castAll(g);
   }
   pose(time, { nibble = 1, alert = 0 } = {}) {
     const n = Math.sin(time * 14) * 0.5 + 0.5;
@@ -307,33 +302,23 @@ export class Squirrel {
 export class Fish {
   constructor(color = '#8a7a5a', size = 0.18) {
     const g = this.group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), M(color, { roughness: 0.35, metalness: 0.25 }));
-    body.scale.set(0.32, 0.42, 1);
-    body.castShadow = false;
-    g.add(body);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 6), M('#e8e0c8', { roughness: 0.4, metalness: 0.2 }));
-    belly.scale.set(0.28, 0.3, 0.9);
-    belly.position.y = -0.07;
-    g.add(belly);
+    const tailGeo = () => {
+      const t = new THREE.BufferGeometry();
+      t.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0.22, -0.3, 0, -0.22, -0.3, 0, 0, 0, 0, -0.22, -0.3, 0, 0.22, -0.3], 3));
+      t.computeVertexNormals();
+      return t;
+    };
+    g.add(merged([
+      part(SG(0.5, 12, 8), color, { s: [0.32, 0.42, 1] }),
+      part(SG(0.46, 10, 6), '#e8e0c8', { s: [0.28, 0.3, 0.9], p: [0, -0.07, 0] }),
+      part(tailGeo(), color, { s: [1, 0.5, 0.6], r: [Math.PI / 2 + 0.6, 0, 0], p: [0, 0.2, 0.05] }),
+      part(SG(0.045, 6, 5), '#111111', { p: [0.12, 0.06, 0.32] }),
+      part(SG(0.045, 6, 5), '#111111', { p: [-0.12, 0.06, 0.32] }),
+    ], VCshiny));
     this.tail = new THREE.Group();
     this.tail.position.z = -0.45;
-    const fin = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), M(color));
-    const tailGeo = new THREE.BufferGeometry();
-    tailGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0.22, -0.3, 0, -0.22, -0.3], 3));
-    tailGeo.computeVertexNormals();
-    const tm = new THREE.Mesh(tailGeo, M(color, { side: THREE.DoubleSide }));
-    this.tail.add(tm, fin);
+    this.tail.add(merged([part(tailGeo(), color)], VCshiny));
     g.add(this.tail);
-    const dorsal = new THREE.Mesh(tailGeo, M(color, { side: THREE.DoubleSide }));
-    dorsal.scale.set(1, 0.5, 0.6);
-    dorsal.rotation.x = Math.PI / 2 + 0.6;
-    dorsal.position.set(0, 0.2, 0.05);
-    g.add(dorsal);
-    for (const sx of [-1, 1]) {
-      const e = sph(0.045, eyeMat, 6, 5);
-      e.position.set(sx * 0.12, 0.06, 0.32);
-      g.add(e);
-    }
     g.scale.setScalar(size);
     this.phase = Math.random() * 10;
   }
@@ -351,67 +336,31 @@ export class Duck {
     const bodyCol = kind === 'drake' ? '#8a8a8a' : duckling ? '#d8b85a' : '#8a6a4a';
     const body = this.body = new THREE.Group();
     g.add(body);
-    const hull = sph(0.16, M(bodyCol, { roughness: 0.9 }), 14, 10);
-    hull.scale.set(0.8, 0.62, 1.25);
-    hull.position.y = 0.04;
-    body.add(hull);
+    const bp = [part(SG(0.16, 14, 10), bodyCol, { s: [0.8, 0.62, 1.25], p: [0, 0.04, 0] })];
     if (kind === 'drake') {
-      const breast = sph(0.12, M('#6a3a2a'), 12, 8);
-      breast.position.set(0, 0.06, 0.13);
-      body.add(breast);
-      const rear = sph(0.09, M('#1a1a1a'), 10, 8);
-      rear.position.set(0, 0.07, -0.18);
-      body.add(rear);
-      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 4, 8, Math.PI * 1.5), M('#1a1a1a'));
-      curl.position.set(0, 0.14, -0.22);
-      body.add(curl);
-      const spec = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.025, 0.08), M('#3a4ad0', { emissive: '#101860' }));
-      for (const sx of [-1, 1]) { const sp = spec.clone(); sp.position.set(sx * 0.125, 0.07, -0.04); body.add(sp); }
+      bp.push(part(SG(0.12, 12, 8), '#6a3a2a', { p: [0, 0.06, 0.13] }));
+      bp.push(part(SG(0.09, 10, 8), '#1a1a1a', { p: [0, 0.07, -0.18] }));
+      bp.push(part(new THREE.TorusGeometry(0.02, 0.006, 4, 8, Math.PI * 1.5), '#1a1a1a', { p: [0, 0.14, -0.22] }));
+      for (const sx of [-1, 1]) bp.push(part(new THREE.BoxGeometry(0.01, 0.025, 0.08), '#3a4ad0', { p: [sx * 0.125, 0.07, -0.04] }));
     } else if (!duckling) {
-      // mottled hen: darker scallops
-      for (let i = 0; i < 8; i++) {
-        const sc = sph(0.04, M('#5a442e', { roughness: 1 }), 6, 5);
-        sc.scale.set(0.3, 0.6, 1);
-        sc.position.set((i % 2 ? 1 : -1) * 0.12, 0.06, -0.12 + i * 0.03);
-        body.add(sc);
-      }
+      for (let i = 0; i < 8; i++) bp.push(part(SG(0.04, 6, 5), '#5a442e', { s: [0.3, 0.6, 1], p: [(i % 2 ? 1 : -1) * 0.12, 0.06, -0.12 + i * 0.03] }));
     }
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 6), M(kind === 'drake' ? '#ddd' : bodyCol));
-    tail.rotation.x = -Math.PI / 2 - 0.6;
-    tail.position.set(0, 0.1, -0.22);
-    body.add(tail);
-    // neck & head
+    bp.push(part(new THREE.ConeGeometry(0.06, 0.12, 6), kind === 'drake' ? '#dddddd' : bodyCol, { r: [-Math.PI / 2 - 0.6, 0, 0], p: [0, 0.1, -0.22] }));
+    body.add(merged(bp, VC, !duckling));
     const neck = this.neck = new THREE.Group();
     neck.position.set(0, 0.1, 0.15);
     body.add(neck);
-    const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.14, 10), M(kind === 'drake' ? '#1d5a32' : bodyCol));
-    nk.position.y = 0.07;
-    nk.rotation.x = 0.25;
-    neck.add(nk);
-    if (kind === 'drake') {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.01, 6, 12), M('#f4f4f0'));
-      collar.rotation.x = Math.PI / 2 + 0.25; collar.position.y = 0.02;
-      neck.add(collar);
-    }
     const headCol = kind === 'drake' ? '#1d6a3a' : duckling ? '#d8b85a' : '#7a5a3c';
-    const head = sph(duckling ? 0.075 : 0.065, M(headCol, kind === 'drake' ? { metalness: 0.35, roughness: 0.35 } : { roughness: 0.9 }), 12, 10);
-    head.position.set(0, 0.16, 0.03);
-    head.scale.set(0.9, 0.95, 1.15);
-    neck.add(head);
-    if (duckling) {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.06), M('#5a4428'));
-      stripe.position.set(0, 0.17, 0.035);
-      neck.add(stripe);
-    }
-    const bill = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.018, 0.09), M(kind === 'drake' ? '#e8c838' : duckling ? '#3a3020' : '#d08a3a', { roughness: 0.5 }));
-    bill.position.set(0, 0.145, 0.11);
-    bill.rotation.x = 0.1;
-    neck.add(bill);
-    for (const sx of [-1, 1]) {
-      const e = sph(0.01, eyeMat, 6, 5);
-      e.position.set(sx * 0.045, 0.175, 0.06);
-      neck.add(e);
-    }
+    const np = [
+      part(new THREE.CylinderGeometry(0.045, 0.06, 0.14, 10), kind === 'drake' ? '#1d5a32' : bodyCol, { r: [0.25, 0, 0], p: [0, 0.07, 0] }),
+      part(SG(duckling ? 0.075 : 0.065, 12, 10), headCol, { s: [0.9, 0.95, 1.15], p: [0, 0.16, 0.03] }),
+      part(new THREE.BoxGeometry(0.05, 0.018, 0.09), kind === 'drake' ? '#e8c838' : duckling ? '#3a3020' : '#d08a3a', { r: [0.1, 0, 0], p: [0, 0.145, 0.11] }),
+      part(SG(0.01, 6, 5), '#111111', { p: [0.045, 0.175, 0.06] }),
+      part(SG(0.01, 6, 5), '#111111', { p: [-0.045, 0.175, 0.06] }),
+    ];
+    if (kind === 'drake') np.push(part(new THREE.TorusGeometry(0.05, 0.01, 6, 12), '#f4f4f0', { r: [Math.PI / 2 + 0.25, 0, 0], p: [0, 0.02, 0] }));
+    if (duckling) np.push(part(new THREE.BoxGeometry(0.15, 0.012, 0.06), '#5a4428', { p: [0, 0.17, 0.035] }));
+    neck.add(merged(np, kind === 'drake' ? VCshiny : VC, !duckling));
     g.scale.setScalar(s);
     this.phase = Math.random() * 10;
   }
@@ -519,6 +468,7 @@ export class Fox {
     tip.scale.set(0.9, 0.9, 1.3);
     tip.position.z = -0.42;
     this.tail.add(tip);
+    castAll(g);
   }
   /** gait: phase radians, amount 0..1, crouch 0..1 */
   gait(phase, amount, crouch = 0) {
@@ -600,6 +550,7 @@ export class Rabbit {
       body.add(l);
       this.legs.push(l);
     }
+    castAll(g);
   }
   pose(time, { nibble = 0, alert = 0, hop = 0 }) {
     this.nose.position.y = -0.005 + Math.sin(time * 18) * 0.002;
@@ -707,18 +658,11 @@ export class Butterfly {
 export class WaterStrider {
   constructor() {
     const g = this.group = new THREE.Group();
-    const m = M('#2a2a22');
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.004, 0.02, 2, 4), m);
-    body.rotation.x = Math.PI / 2;
-    body.position.y = 0.01;
-    g.add(body);
+    const parts = [part(new THREE.CapsuleGeometry(0.004, 0.02, 2, 4), '#2a2a22', { r: [Math.PI / 2, 0, 0], p: [0, 0.01, 0] })];
     for (const [a, l] of [[0.5, 0.04], [-0.5, 0.04], [1.4, 0.06], [-1.4, 0.06], [2.4, 0.06], [-2.4, 0.06]]) {
-      const legM = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, l, 3), m);
-      legM.rotation.z = Math.PI / 2;
-      legM.position.set(Math.sin(a) * l * 0.5, 0.006, Math.cos(a) * l * 0.5);
-      legM.rotation.y = a + Math.PI / 2;
-      g.add(legM);
+      parts.push(part(new THREE.CylinderGeometry(0.0012, 0.0012, l, 3), '#2a2a22', { r: [0, a + Math.PI / 2, Math.PI / 2], p: [Math.sin(a) * l * 0.5, 0.006, Math.cos(a) * l * 0.5] }));
     }
+    g.add(merged(parts));
   }
 }
 
@@ -782,6 +726,7 @@ export class Dog {
     this.tail.rotation.x = -0.9;
     g.add(this.tail);
     this.body = body;
+    castAll(g);
   }
   update(time) {
     const breath = Math.sin(time * 1.3) * 0.5 + 0.5;

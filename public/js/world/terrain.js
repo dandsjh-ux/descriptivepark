@@ -192,7 +192,7 @@ function addGroundDetail(material) {
 
 export function createTerrain() {
   const group = new THREE.Group();
-  const SEG = 420;
+  const SEG = 300;
   const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -229,7 +229,7 @@ export function createTerrain() {
 function bladeGeometry() {
   // 4-segment tapered blade, slight curve; uv.y = height factor
   const g = new THREE.BufferGeometry();
-  const segs = 4, pos = [], uv = [], nor = [], idx = [];
+  const segs = 3, pos = [], uv = [], nor = [], idx = [];
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     const w = 0.03 * (1 - t * 0.92);
@@ -259,7 +259,7 @@ export function createGrass(quality = 1) {
     { x: 0, z: 110, r: 22, n: 11000, h: [0.16, 0.3] },      // entrance avenue
     { x: -50, z: 22, r: 30, n: 22000, h: [0.2, 0.42] },     // oak
     { x: -18, z: -30, r: 26, n: 22000, h: [0.25, 0.55] },   // stream banks
-    { x: 30, z: -82, r: 32, n: 60000, h: [0.3, 0.65] },     // glade long grass
+    { x: 30, z: -82, r: 32, n: 48000, h: [0.3, 0.65] },     // glade long grass
     { x: 76, z: 24, r: 36, n: 26000, h: [0.2, 0.45] },      // pond
     { x: 110, z: 30, r: 22, n: 8000, h: [0.18, 0.34] },     // to the gate
   ];

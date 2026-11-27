@@ -728,14 +728,7 @@ function buildStream(ctx) {
   const stick = new THREE.Mesh(taperedTube(stickCurve, 0.05, 0.015, 10, 6), new THREE.MeshStandardMaterial({ color: '#6a5a48', roughness: 1 }));
   stick.castShadow = true;
   g.add(stick);
-  const kf = new Bird('sparrow', 1.25);
-  const blue = new THREE.MeshStandardMaterial({ color: '#1a8ad8', roughness: 0.3, metalness: 0.3, emissive: '#05305a', emissiveIntensity: 0.4 });
-  const orange = new THREE.MeshStandardMaterial({ color: '#e8762a', roughness: 0.6 });
-  kf.group.traverse(o => { if (o.isMesh && o.geometry.type === 'SphereGeometry' && o.material.color.getHex() !== 0x111111) o.material = blue; });
-  kf.body.children[1].material = orange; // belly
-  const longBeak = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.06, 6), new THREE.MeshStandardMaterial({ color: '#111' }));
-  longBeak.rotation.x = Math.PI / 2; longBeak.position.set(0, 0.01, 0.065);
-  kf.neck.add(longBeak);
+  const kf = new Bird('kingfisher', 1.25);
   const kfHome = stickTip.clone().add(V(0, 0.03, 0));
   g.add(kf.group);
   const kfOut = new THREE.CatmullRomCurve3([
@@ -1093,12 +1086,13 @@ function buildPond(ctx) {
   const ducklings = Array.from({ length: 5 }, () => new Duck('duckling'));
   const drake = new Duck('drake');
   const bankHen = new Duck('hen');
+  for (const d of [mother, drake, bankHen, ...ducklings]) d.group.scale.multiplyScalar(1.25);
   g.add(mother.group, drake.group, bankHen.group, ...ducklings.map(d => d.group));
   const loop = (s, out) => {
     // gentle rounded-rectangle loop in the pond
-    const a = s / 9;
-    const cx = 68, cz = 24.5;
-    out.set(cx + Math.cos(a) * 9.5, WATER_Y + 0.005, cz + Math.sin(a) * 6.2 + Math.sin(a * 2) * 1.2);
+    const a = s / 8;
+    const cx = 71, cz = 18.5;
+    out.set(cx + Math.cos(a) * 8.5, WATER_Y + 0.005, cz + Math.sin(a) * 5 + Math.sin(a * 2) * 1.0);
     return out;
   };
   bankHen.group.position.set(58.2, G(58.2, 13.2) + 0.02, 13.2);
