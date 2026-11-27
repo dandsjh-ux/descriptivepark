@@ -13,7 +13,7 @@ import {
 import { createGreatOak, barkTex } from './trees.js';
 import { Person, createNet, createCane, stripeTexture, floralTexture, knitTexture } from './people.js';
 import {
-  Bird, Pigeon, Chick, Squirrel, Fish, Duck, Fox, Rabbit, Dragonfly, Butterfly, WaterStrider, Dog,
+  Bird, Pigeon, Chick, Squirrel, Fish, Duck, Fox, Rabbit, Dragonfly, Butterfly, WaterStrider, Dog, Frog,
 } from './animals.js';
 import { Ripples } from './water.js';
 
@@ -1098,18 +1098,11 @@ function buildPond(ctx) {
   bankHen.group.position.set(58.2, G(58.2, 13.2) + 0.02, 13.2);
   bankHen.group.rotation.y = 0.6;
   // frog on a lily pad
-  const frog = new THREE.Group();
-  const fm = new THREE.MeshStandardMaterial({ color: '#5a8a2a', roughness: 0.6 });
-  const fb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), fm); fb.scale.set(1, 0.6, 1.2); frog.add(fb);
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshStandardMaterial({ color: '#e8e0a0' }));
-  throat.position.set(0, -0.012, 0.05); frog.add(throat);
-  for (const sx of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), fm); e.position.set(sx * 0.03, 0.035, 0.04); frog.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 5), new THREE.MeshStandardMaterial({ color: '#111' })); p.position.set(sx * 0.035, 0.042, 0.05); frog.add(p);
-  }
-  frog.position.set(57.5, WATER_Y + 0.05, 28.2);
-  frog.rotation.y = 1.2;
-  g.add(frog);
+  const frog = new Frog();
+  frog.group.position.set(57.5, WATER_Y + 0.02, 28.2);
+  frog.group.rotation.y = 1.2;
+  frog.group.scale.setScalar(1.3);
+  g.add(frog.group);
 
   // the boy, his net on the grass, a satchel
   const boy = makeBoy();
@@ -1168,7 +1161,7 @@ function buildPond(ctx) {
       if (trig.on('dabble', dab > 0.62 && dab < 0.7)) ripples.add(drake.group.position.x, drake.group.position.z, 0.35, time);
       bankHen.neck.rotation.y = Math.sin(time * 0.7) * 1.4;
       bankHen.neck.rotation.x = 0.3 + Math.sin(time * 1.9) * 0.1;
-      throat.scale.setScalar(1 + Math.pow(Math.max(0, Math.sin(time * 1.7)), 8) * 0.8);
+      frog.update(time);
 
       // ---- the boy: skim a stone
       const tl = act(t, 0.2, 8, D, 0.5) * 8;   // seconds into the throw sequence
