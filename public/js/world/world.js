@@ -214,7 +214,10 @@ export class ParkWorld {
     }
 
     // ---- camera base pose
-    if (activeIndex >= 0) {
+    const free = m.type === 'free';   // explorer mode: the game drives the camera itself
+    if (free) {
+      m.pose(cam, dt);
+    } else if (activeIndex >= 0) {
       this.scenePose(activeIndex, activeT, D, pos, look);
       if (transitionK < 1) {
         // float from wherever we were, rising in an arc, to the scene's first pose
@@ -287,7 +290,7 @@ export class ParkWorld {
       cam.quaternion.premultiply(qYaw).multiply(qPitch);
     }
     // subtle floating bob
-    cam.position.y += Math.sin(time * 0.7) * 0.03;
+    if (!free) cam.position.y += Math.sin(time * 0.7) * 0.03;
     cam.updateMatrixWorld();
 
     // ---- distance culling for small detail
@@ -303,14 +306,23 @@ export class ParkWorld {
       const near = d < 115 || s.index === activeIndex || (transitionK < 1 && Math.abs(s.index - activeIndex) <= 1);
       s.group.visible = near;
       if (!near) continue;
-      let t = 0.5;
-      if (activeIndex >= 0) t = s.index < activeIndex ? 1 : s.index > activeIndex ? 0 : activeT;
-      s.update(t, time, dt, D);
+      let t = 0.5, sd = D;
+      if (free) { t = m.sceneT(s.index, time); sd = m.sceneD ? m.sceneD(s.index) : 60; }
+      else if (activeIndex >= 0) t = s.index < activeIndex ? 1 : s.index > activeIndex ? 0 : activeT;
+      s.update(t, time, dt, sd);
     }
     this.lastInfo = { index: activeIndex, t: activeT, transition: transitionK < 1 };
 
     // wind & sound mix follow the active scene
-    const act = activeIndex >= 0 ? this.scenes[activeIndex] : null;
+    let act = activeIndex >= 0 ? this.scenes[activeIndex] : null;
+    if (free) {
+      // sounds and wind follow whichever place you are walking through
+      let best = 70;
+      for (const sc of this.scenes) {
+        const d = Math.hypot(camPos.x - sc.center.x, camPos.z - sc.center.z);
+        if (d < best) { best = d; act = sc; }
+      }
+    }
     globalUniforms.uGust.value = damp(globalUniforms.uGust.value, act?.gust ? 1 : 0.15, 0.5, dt);
     globalUniforms.uWind.value = 1;
     this.audioMix = act ? act.audio : { wind: 0.5, birds: 0.6, leaves: 0.2 };

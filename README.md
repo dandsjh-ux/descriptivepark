@@ -89,10 +89,25 @@ A narrated version for one student (written for Year 3/4 English learners):
 - Story text, translations and questions live in `public/js/story.js`;
   `STORY_SCRIPT.md` is the teacher's copy (script, subtitles, answer key).
 
-Play it online at `/solo.html`, or build the **offline** version that runs by double-clicking
+## Single-player Explorer (free roam + treasure hunt)
+
+Walk anywhere in the park in first person (`/explore.html`):
+
+- **The Park Keeper's Treasure:** clue 1 is handed over at the gate; each clue's riddle leads to the
+  next hidden scroll (fountain → great oak → stream bridge → lost football → weeping willow), and the
+  last one leads to a treasure chest by the east gate. 💡 Hint shows an arrow and marks the minimap.
+- **Mini-games** at signposts, each earning a badge: 🐦 feed the birds (throw crumbs), 🌳 climb the
+  great oak (alternate left/right, hold on when acorns fall), 🎣 fish in the stream (cast, strike,
+  stop the arrow in the green — then let the fish go), 🪨 skip stones (power + flat angle).
+- **Controls:** keyboard & mouse (WASD/arrows, Shift run, mouse look, E use, H hint, Esc pause) or
+  tablet (thumb-stick, drag to look, ✋ and 💡 buttons). Clue text can be read aloud.
+
+## Offline single-player package
+
+Play the story walk at `/solo.html` and the Explorer at `/explore.html`, or build the **offline** version that runs by double-clicking
 `index.html` (no server or internet needed):
 
 ```bash
 npm install
-npm run build:solo     # → dist/willow-park-story/
+npm run build:solo     # → dist/willow-park-single-player/ (menu, story walk, explorer)
 ```

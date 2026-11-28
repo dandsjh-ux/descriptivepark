@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Willow Park · Explorer</title>
+  <meta name="description" content="Explore Willow Park in first person: follow the clues to the Park Keeper's treasure and play mini-games at each spot." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/explore.css" />
+  <!--IMPORTMAP-->
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+  <!--/IMPORTMAP-->
+</head>
+<body class="explore">
+  <canvas id="world"></canvas>
+
+  <section id="loading" class="screen show">
+    <div class="loading-card">
+      <div class="logo">🧭</div>
+      <h1>Willow Park Explorer</h1>
+      <p class="tag">A treasure hunt in the park</p>
+      <div class="bar"><div id="loadBar"></div></div>
+      <p id="loadText" class="muted">Opening the gates…</p>
+    </div>
+  </section>
+
+  <!-- start -->
+  <section id="start" class="screen">
+    <div class="card start-card">
+      <div class="logo">🧭</div>
+      <h1>The Park Keeper's Treasure</h1>
+      <p class="lede">The Park Keeper has hidden a treasure somewhere in Willow Park!
+        Follow the <b>6 clues</b> to find it. Play the games along the way to earn <b>badges</b>.</p>
+      <div class="badge-row big">
+        <span title="Bird Friend">🐦</span><span title="Tree Climber">🌳</span><span title="Gentle Angler">🎣</span><span title="Skipping Star">🪨</span>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-box kb-only">
+          <h3>⌨️ Keyboard &amp; mouse</h3>
+          <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows — walk</p>
+          <p><kbd>Shift</kbd> — run · 🖱️ mouse — look</p>
+          <p><kbd>E</kbd> — pick up / play · <kbd>H</kbd> — hint</p>
+          <p><kbd>Esc</kbd> — pause</p>
+        </div>
+        <div class="howto-box">
+          <h3>📱 Tablet</h3>
+          <p>🕹️ Left thumb — walk</p>
+          <p>👆 Drag the scene — look around</p>
+          <p>✋ button — pick up / play</p>
+          <p>💡 button — hint</p>
+        </div>
+      </div>
+      <button id="startBtn" class="btn primary big">Start the hunt ▶</button>
+    </div>
+  </section>
+
+  <!-- in-game HUD -->
+  <section id="hud" class="screen">
+    <div id="crosshair"></div>
+    <div class="quest">
+      <div class="quest-head">
+        <span>📜 Clue <b id="clueNum">1</b> / 6</span>
+        <span class="badge-row" id="badgeRow"></span>
+      </div>
+      <p id="questText"></p>
+      <div class="quest-btns">
+        <button id="clueBtn" class="chip">📜 Read clue</button>
+        <button id="sayBtn" class="chip">🔊</button>
+        <button id="hintBtn" class="chip">💡 Hint</button>
+      </div>
+    </div>
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div id="compass" class="compass"><span id="compassArrow">⬆</span><small id="compassDist"></small></div>
+    <div id="prompt" class="prompt"></div>
+    <div id="toast2" class="toast2"></div>
+
+    <!-- touch controls -->
+    <div id="joy" class="joy touch-only"><div id="joyKnob"></div></div>
+    <button id="actBtn" class="act-btn touch-only">✋</button>
+    <button id="pauseBtn" class="round pause-btn" title="Pause">⏸</button>
+
+    <!-- mini-game overlay -->
+    <div id="mg" class="mg">
+      <div class="mg-head">
+        <b id="mgTitle"></b>
+        <span id="mgStat"></span>
+        <span id="mgTime"></span>
+        <button id="mgQuit" class="chip">✖ Leave</button>
+      </div>
+      <p id="mgHelp"></p>
+      <div id="mgBar" class="mg-bar"><div id="mgZone"></div><div id="mgNeedle"></div><span id="mgBarLabel"></span></div>
+      <p id="mgMsg" class="mg-msg"></p>
+    </div>
+    <div id="mgButtons" class="mg-buttons"></div>
+  </section>
+
+  <!-- modal (clues, results, pause) -->
+  <section id="modal" class="screen">
+    <div class="card modal-card" id="modalCard">
+      <div id="modalIcon" class="modal-icon">📜</div>
+      <h2 id="modalTitle"></h2>
+      <p id="modalText"></p>
+      <div id="modalBtns" class="results-actions"></div>
+    </div>
+  </section>
+
+  <canvas id="confetti"></canvas>
+  <div id="toast" class="toast"></div>
+  <!--SCRIPT-->
+  <script type="module" src="js/explore.js"></script>
+  <!--/SCRIPT-->
+</body>
+</html>
