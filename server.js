@@ -506,7 +506,13 @@ io.on('connection', socket => {
 app.disable('x-powered-by');
 app.get('/healthz', (_, res) => res.send('ok'));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three'), { maxAge: '7d' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+// game code always revalidates (so updates reach classrooms straight away); audio can be cached
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, file) {
+    if (/\.(mp3)$/.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800');
+    else res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 app.get('/api/animals', (_, res) => res.json(ANIMALS));
 // direct room links: /r/ABCDE
 app.get(['/r/:code', '/host/:code'], (_, res) => res.sendFile(path.join(__dirname, 'public/index.html')));

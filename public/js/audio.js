@@ -3,8 +3,7 @@
  *   - park-ambience.mp3 : plays everywhere in the park
  *   - fountain.mp3      : layered in for "The Fountain Gate"
  *   - river.mp3         : layered in for "The Babbling Stream"
- * The old procedurally generated ambience and sound effects are disabled;
- * play() is kept as a no-op so scene code can still call it.
+ * Only these recordings are used — there are no generated sounds or effects.
  */
 const TRACKS = {
   ambience: { src: '/audio/park-ambience.mp3', volume: 0.55 },
@@ -79,6 +78,4 @@ export class ParkAudio {
     }
   }
 
-  /** Generated sound effects are disabled. */
-  play() {}
 }

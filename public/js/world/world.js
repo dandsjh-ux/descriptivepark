@@ -63,7 +63,7 @@ export class ParkWorld {
     await step(0.8, 'Waking up the animals…');
     this.scenes = createScenes({
       scene, splashes: this.splashes, streamMesh: this.streamMesh, pondMesh: this.pondMesh,
-      sound: (name, opts) => this.sound(name, opts),
+      sound: () => {}, // no sound effects: only the recorded park audio plays
     });
     // swallows swooping overhead
     this.swallows = [];

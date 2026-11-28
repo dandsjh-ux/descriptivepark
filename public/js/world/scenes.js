@@ -625,7 +625,6 @@ function buildOak(ctx) {
         beg = 0.6;
       } else parent.group.visible = false;
       chicks.forEach(c => c.beg(time, beg));
-      if (trig.on('peep', beg > 0.9)) ctx.sound('chirp', { n: 6 });
 
       kite.update(time);
       for (const b of extra) { b.peck(Math.pow(Math.max(0, Math.sin(time * 1.3 + b.phase)), 8)); }
@@ -1144,7 +1143,6 @@ function buildPond(ctx) {
         faceDir(d.group, dir.x - tmp.x, dir.z - tmp.z);
         d.bob(time * 1.6 + i);
       });
-      if (trig.on('quack', (time % 9) < 0.1)) ctx.sound('quack');
       drake.group.position.set(62 + Math.sin(time * 0.1) * 1.5, WATER_Y + 0.005, 32 + Math.cos(time * 0.1) * 1.0);
       drake.group.rotation.y = time * 0.1 + Math.PI / 2;
       const dab = (time % 8) / 8;
@@ -1225,7 +1223,6 @@ function buildPond(ctx) {
             if (trig.on('skip' + i, true)) {
               ripples.add(skipPts[i].x, skipPts[i].z, i === skipPts.length - 1 ? 1.2 : 0.7, time);
               for (let k = 0; k < 8; k++) ctx.splashes.emitV(skipPts[i].x, WATER_Y + 0.02, skipPts[i].z, throwDir.x * 1.2, 1.2, throwDir.z * 1.2, WATER_Y, 0.6);
-              ctx.sound(i === skipPts.length - 1 ? 'plop' : 'skip', { i });
             }
             tStart = tEnd;
           }
@@ -1252,7 +1249,6 @@ function buildPond(ctx) {
           faceDir(boy.root, dir.x, dir.z);
           boy.walk(tau * WALK_SPEED / 0.62 * Math.PI, 1);
           holdNet();
-          if (trig.on('gate', tmp.x > 127)) ctx.sound('creak');
         } else if (tau < LA + WAVE) {
           walk.at(walk.total, tmp);
           boy.root.position.copy(tmp);

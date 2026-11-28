@@ -327,12 +327,23 @@ export function createFence() {
   });
   hInst.castShadow = hInst.receiveShadow = true;
   g.add(hInst);
-  // top & bottom rails as long thin boxes
-  for (const [x, z, w, dd] of [[0, PARK_HALF, PARK_HALF * 2, 0.04], [0, -PARK_HALF, PARK_HALF * 2, 0.04], [PARK_HALF, 0, 0.04, PARK_HALF * 2], [-PARK_HALF, 0, 0.04, PARK_HALF * 2]]) {
-    for (const y of [0.25, 1.55]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, dd), ironMat);
-      rail.position.set(x, y, z);
-      g.add(rail);
+  // top & bottom rails, broken at the two gateways so nothing blocks the entrances
+  const railRuns = [
+    // [fixed axis, fixed value, from, to, gap centre or null]
+    ['z', PARK_HALF, -PARK_HALF, PARK_HALF, 0],      // south side, main gate at x = 0
+    ['z', -PARK_HALF, -PARK_HALF, PARK_HALF, null],
+    ['x', PARK_HALF, -PARK_HALF, PARK_HALF, 30],     // east side, gate at z = 30
+    ['x', -PARK_HALF, -PARK_HALF, PARK_HALF, null],
+  ];
+  for (const [axis, fixed, from, to, gap] of railRuns) {
+    const segs = gap === null ? [[from, to]] : [[from, gap - 3.45], [gap + 3.45, to]];
+    for (const [a, b] of segs) {
+      const len = b - a, mid = (a + b) / 2;
+      for (const y of [0.25, 1.55]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(axis === 'z' ? len : 0.04, 0.04, axis === 'z' ? 0.04 : len), ironMat);
+        if (axis === 'z') rail.position.set(mid, y, fixed); else rail.position.set(fixed, y, mid);
+        g.add(rail);
+      }
     }
   }
   return g;

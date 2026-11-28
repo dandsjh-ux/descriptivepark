@@ -118,7 +118,7 @@ const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 
 const audio = new ParkAudio();
-const world = new ParkWorld($('world'), { sound: (n, o) => audio.play(n, o) });
+const world = new ParkWorld($('world'));
 window.__world = world;
 if (params.has('test')) world.skipRender = true;
 const socket = window.io ? window.io({ transports: ['websocket', 'polling'] }) : null;
@@ -275,7 +275,6 @@ $('joinBtn').addEventListener('click', () => {
     if (res?.error) { $('pickError').textContent = res.error; validatePick(); return; }
     store.set('park-player-' + code, res.token);
     setRole('player');
-    audio.play('chime');
   });
 });
 
@@ -586,7 +585,6 @@ function vote(n) {
   if (!p || p.mine) return;
   p.myVote = n;
   paintStars(n);
-  audio.play('chime');
   socket.emit('player:vote', { paragraphId: p.id, stars: n }, res => { if (res?.error) toast(res.error); });
   renderReview(false);
   clearTimeout(advanceTimer);
@@ -635,11 +633,10 @@ function renderResults() {
   const items = [...list.children].reverse();
   items.forEach((li, k) => setTimeout(() => {
     li.classList.add('show');
-    audio.play('skip', { i: k % 6 });
   }, 600 + k * 700));
   const after = 600 + items.length * 700 + 400;
   [...pod.children].forEach((d, k) => setTimeout(() => d.classList.add('show'), after + [1, 0, 2][k] * 500));
-  setTimeout(() => { confetti(); audio.play('chime'); }, after + 900);
+  setTimeout(() => confetti(), after + 900);
   const best = $('best');
   best.innerHTML = '';
   for (const b of res.sceneBest) {
