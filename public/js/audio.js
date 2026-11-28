@@ -24,10 +24,30 @@ export class ParkAudio {
     this.level = Object.fromEntries(NAMES.map(n => [n, n === 'ambience' ? 1 : 0])); // current (smoothed)
     this.target = { ...this.level };                                                 // where we're fading to
     this.tracks = {};
+    this.duck = 1;          // lowered while the narrator speaks (story mode)
+    // Opened straight from disk (file://): Web Audio can't route local media, so use plain volume.
+    this.simple = location.protocol === 'file:';
   }
+
+  /** 0..1 — scales all music, e.g. 0.4 while the narrator is talking */
+  setDuck(v) { this.duck = v; }
 
   /** Must be called from a user gesture (browsers block autoplay). */
   start() {
+    if (this.simple) {
+      if (!this.started) {
+        this.started = true;
+        for (const [name, t] of Object.entries(TRACKS)) {
+          const el = new Audio(t.src.replace(/^\//, ''));
+          el.loop = true;
+          el.volume = 0;
+          el.addEventListener('loadedmetadata', () => { if (el.duration > 20) el.currentTime = Math.random() * el.duration * 0.5; }, { once: true });
+          this.tracks[name] = { el, volume: t.volume, playing: false };
+        }
+      }
+      this.playAll();
+      return;
+    }
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
       this.playAll();
@@ -64,6 +84,7 @@ export class ParkAudio {
 
   setEnabled(on) {
     this.enabled = on;
+    if (this.simple) return;
     if (this.master) this.master.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.25);
   }
 
@@ -78,12 +99,19 @@ export class ParkAudio {
   }
 
   update(dt) {
+    if (this.simple) {
+      for (const [name, t] of Object.entries(this.tracks)) {
+        this.level[name] += (this.target[name] - this.level[name]) * Math.min(1, dt * 0.8);
+        t.el.volume = Math.max(0, Math.min(1, this.level[name] * t.volume * this.duck * (this.enabled ? 1 : 0)));
+      }
+      return;
+    }
     if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     for (const [name, t] of Object.entries(this.tracks)) {
       // ~2.5 s crossfade between places
       this.level[name] += (this.target[name] - this.level[name]) * Math.min(1, dt * 0.8);
-      t.gain.gain.setTargetAtTime(this.level[name] * t.volume, now, 0.1);
+      t.gain.gain.setTargetAtTime(this.level[name] * t.volume * this.duck, now, 0.1);
     }
   }
 

@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "build:solo": "node --experimental-default-type=module scripts/story-script.mjs && node scripts/build-solo.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -16,5 +17,8 @@
     "express": "^4.22.3",
     "socket.io": "^4.8.4",
     "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
   }
 }

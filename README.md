@@ -75,3 +75,24 @@ same moment. Quality adapts automatically (bloom, resolution, shadows, grass den
 the frame rate drops.
 
 Debug view of any moment: `/?debug=1&scene=2&t=0.6` (scene index 0–4, `t` from 0 to 1).
+
+## Single-player story walk (read-aloud, ESL)
+
+A narrated version for one student (written for Year 3/4 English learners):
+
+- The browser's **text-to-speech** voice reads a simple story timed to the flythrough
+  (choose the voice and speed; default 0.85×). Words light up as they're read.
+- **Subtitles:** English, Simplified Chinese (简体中文), both, or off — toggle any time.
+- After each place: 2 **👂 listening** questions (answer is in the story) and
+  2 **👀 look-closely** questions (answer is only on screen). Hints in both languages,
+  *Watch again* to re-fly a place, stars and a printable results page at the end.
+- Story text, translations and questions live in `public/js/story.js`;
+  `STORY_SCRIPT.md` is the teacher's copy (script, subtitles, answer key).
+
+Play it online at `/solo.html`, or build the **offline** version that runs by double-clicking
+`index.html` (no server or internet needed):
+
+```bash
+npm install
+npm run build:solo     # → dist/willow-park-story/
+```

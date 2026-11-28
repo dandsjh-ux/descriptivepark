@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Willow Park · Story Walk</title>
+  <meta name="description" content="A read-aloud story walk through a spring park for young English learners, with listening and observation questions." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌳</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/solo.css" />
+  <!--IMPORTMAP-->
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+  <!--/IMPORTMAP-->
+</head>
+<body class="solo">
+  <canvas id="world"></canvas>
+
+  <!-- loading -->
+  <section id="loading" class="screen show">
+    <div class="loading-card">
+      <div class="logo">🌳</div>
+      <h1>Willow Park</h1>
+      <p class="tag">A story walk · 柳树公园故事之旅</p>
+      <div class="bar"><div id="loadBar"></div></div>
+      <p id="loadText" class="muted">Opening the gates…</p>
+    </div>
+  </section>
+
+  <!-- title / settings -->
+  <section id="title" class="screen">
+    <div class="card title-card">
+      <div class="logo">🌳</div>
+      <h1>Willow Park</h1>
+      <p class="lede">Listen to the story as you float through the park.<br />Look carefully — there will be questions!</p>
+      <p class="lede zh-line">一边在公园里飘，一边听故事。仔细看哦——之后会有问题！</p>
+      <div class="settings">
+        <label class="field"><span>🗣️ Voice</span><select id="voiceSel"></select></label>
+        <label class="field"><span>🐢 Speed 🐇</span>
+          <div class="range-row"><input id="rateIn" type="range" min="0.6" max="1.15" step="0.05" value="0.85" /><output id="rateOut">0.85×</output></div>
+        </label>
+        <div class="field"><span>💬 Subtitles 字幕</span>
+          <div class="seg" id="subsSeg">
+            <button data-subs="en">English</button>
+            <button data-subs="zh">中文</button>
+            <button data-subs="both">Both 双语</button>
+            <button data-subs="off">Off 关</button>
+          </div>
+        </div>
+      </div>
+      <button id="testVoice" class="btn small">🔊 Test the voice</button>
+      <button id="startBtn" class="btn primary big">Start the story ▶ 开始</button>
+      <p id="ttsWarn" class="tiny muted"></p>
+    </div>
+  </section>
+
+  <!-- story HUD -->
+  <section id="hud" class="screen">
+    <div class="topbar">
+      <div class="scene-pill">
+        <span id="sceneNum" class="num">1</span>
+        <div>
+          <div id="sceneTitle" class="title">The Fountain Gate</div>
+          <div id="sceneTitleZh" class="sub zh-only"></div>
+        </div>
+      </div>
+    </div>
+    <div id="introCard" class="intro-card">
+      <div class="eyebrow" id="introEyebrow">Place 1 of 5</div>
+      <h1 id="introTitle">The Fountain Gate</h1>
+      <p id="introZh" class="zh-only"></p>
+    </div>
+    <div id="caption" class="caption">
+      <p id="capEn" class="cap-en en-only"></p>
+      <p id="capZh" class="cap-zh zh-only"></p>
+    </div>
+    <div class="story-tools">
+      <button id="pauseBtn" class="round" title="Pause">⏸</button>
+      <button id="againBtn" class="round" title="Say it again">🔁</button>
+      <button id="subsBtn" class="round wide" title="Subtitles">EN</button>
+      <button id="musicBtn" class="round" title="Music">🎵</button>
+    </div>
+    <div class="controls-hint" id="controlsHint">🖱️ Drag to look around · 拖动查看四周</div>
+  </section>
+
+  <!-- quiz -->
+  <section id="quiz" class="screen">
+    <div class="card quiz-card">
+      <div class="quiz-head">
+        <span id="qBadge" class="badge">👂 Listen</span>
+        <span id="qCount" class="muted">Question 1 of 4</span>
+      </div>
+      <h2 id="qText"></h2>
+      <p id="qZh" class="zh-only q-zh"></p>
+      <div id="qOpts" class="q-opts"></div>
+      <p id="qFeedback" class="q-feedback"></p>
+      <div class="quiz-actions">
+        <button id="qSpeak" class="btn small">🔊 Read it</button>
+        <button id="qWatch" class="btn small">👀 Watch again</button>
+        <button id="qNext" class="btn primary" disabled>Next ▶</button>
+      </div>
+      <div id="qStars" class="q-stars"></div>
+    </div>
+  </section>
+
+  <!-- the end -->
+  <section id="end" class="screen">
+    <canvas id="confetti"></canvas>
+    <div class="card end-card">
+      <p class="eyebrow">The End · 结束</p>
+      <h1>Well done!</h1>
+      <p id="endScore" class="end-score"></p>
+      <div id="endPlaces" class="end-places"></div>
+      <div class="results-actions">
+        <button id="replayBtn" class="btn primary">Play again ↺</button>
+        <button id="printBtn" class="btn">🖨️ Print my results</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+  <!--SCRIPT-->
+  <script type="module" src="js/solo.js"></script>
+  <!--/SCRIPT-->
+</body>
+</html>

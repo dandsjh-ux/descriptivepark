@@ -300,3 +300,6 @@ body.in-hud .controls-hint { top: 66px; }
   body.in-hud .corner-tools { top: 84px; right: 14px; left: auto; bottom: auto; }
   body.role-player.in-hud .corner-tools { top: 84px; }
 }
+
+.solo-link { font-weight: 800; color: var(--amber-deep); text-decoration: none; }
+.solo-link:hover { text-decoration: underline; }

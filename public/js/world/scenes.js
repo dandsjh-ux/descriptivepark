@@ -509,7 +509,7 @@ function buildOak(ctx) {
       c.font = 'bold 30px Georgia';
       c.fillText('1962', 128, 186);
     });
-    const heart = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const heart = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
     heart.position.copy(hHit.point).addScaledVector(hHit.face.normal.clone().transformDirection(wood.matrixWorld), 0.02);
     heart.lookAt(heart.position.clone().add(hHit.face.normal.clone().transformDirection(wood.matrixWorld)));
     g.add(heart);
@@ -1089,9 +1089,16 @@ function buildPond(ctx) {
   bankHen.group.rotation.y = 0.6;
   // frog on a lily pad
   const frog = new Frog();
-  frog.group.position.set(57.5, WATER_Y + 0.02, 28.2);
-  frog.group.rotation.y = 1.2;
-  frog.group.scale.setScalar(1.3);
+  // near the north shore, close to where the camera arrives, sitting on its own lily pad
+  const FROG = V(73.2, WATER_Y, 12.6);
+  const frogPad = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20, 0.35, Math.PI * 2 - 0.35).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: '#4f8a2e', roughness: 0.55, side: THREE.DoubleSide }));
+  frogPad.position.set(FROG.x, WATER_Y + 0.012, FROG.z);
+  frogPad.receiveShadow = true;
+  g.add(frogPad);
+  frog.group.position.set(FROG.x, WATER_Y + 0.02, FROG.z);
+  frog.group.rotation.y = Math.PI + 0.5;   // facing the shore where the camera floats in
+  frog.group.scale.setScalar(2.2);
   g.add(frog.group);
 
   // the boy, his net on the grass, a satchel
