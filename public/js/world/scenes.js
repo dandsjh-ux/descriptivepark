@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  heightAt, SPOTS, streamCurve, STREAM_HALF_W, POND, WATER_Y, PATHS, distStream, isLawn,
+  heightAt, SPOTS, streamCurve, STREAM_HALF_W, POND, WATER_Y, PATHS, distStream, isLawn, FOOTBALL_SPOT,
 } from './layout.js';
 import { SCENES, OAK, OAK_FEATURES } from './paths.js';
 import {
@@ -8,10 +8,10 @@ import {
 } from './util.js';
 import {
   createFountain, createBench, createLamp, createGate, createBridge, createBin, createNoticeBoard,
-  createBicycle, createPicnic, createKite, createNest, daisyGeometry, scatterFlowers,
+  createBicycle, createPicnic, createKite, createNest, daisyGeometry, scatterFlowers, createFootball,
 } from './props.js';
 import { createGreatOak, barkTex } from './trees.js';
-import { Person, createNet, createCane, stripeTexture, floralTexture, knitTexture } from './people.js';
+import { Person, createNet, createCane, stripeTexture, floralTexture, knitTexture, levelNetHead, reachArm } from './people.js';
 import {
   Bird, Pigeon, Chick, Squirrel, Fish, Duck, Fox, Rabbit, Dragonfly, Butterfly, WaterStrider, Dog, Frog,
 } from './animals.js';
@@ -113,7 +113,7 @@ function buildFountain(ctx) {
       g.add(l);
     }
   }
-  const gate = createGate(SPOTS.southGate, 0, { sign: [['WILLOW PARK', 70, 64]] });
+  const gate = createGate(SPOTS.southGate, 0, { sign: [['WILLOW PARK', 140, 108], ['EST. 1897', 40, 186]] });
   g.add(gate.group);
   const board = createNoticeBoard();
   board.position.set(4.2, G(4.2, 121), 121);
@@ -701,7 +701,7 @@ function buildStream(ctx) {
   faceDir(boy.root, -nrm.x, -nrm.z);
   g.add(boy.root);
   const net = createNet();
-  boy.root.add(net);
+  g.add(net);
   // jam jar on the bank
   const jar = new THREE.Group();
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 16), new THREE.MeshStandardMaterial({ color: '#dff4f0', transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1 }));
@@ -793,39 +793,37 @@ function buildStream(ctx) {
       }
       swarmGeo.attributes.position.needsUpdate = true;
 
-      // boy: watch, swipe, check the net, shake head
+      // boy: patiently leaving his net in the water, watching to see what swims in
       boy.stand();
-      boy.hip.L.rotation.z = 0.18; boy.hip.R.rotation.z = -0.18;
-      const crouch = 0.5;
+      boy.hip.L.rotation.z = 0.16; boy.hip.R.rotation.z = -0.16;
+      const crouch = 0.35 + Math.sin(time * 0.35) * 0.04;
       boy.hip.L.rotation.x = -crouch * 0.6; boy.hip.R.rotation.x = -crouch * 0.6;
       boy.knee.L.rotation.x = crouch; boy.knee.R.rotation.x = crouch;
-      boy.hips.position.y = boy.hipsHeight - 0.05;
-      boy.spine.rotation.x = 0.35;
-      boy.neck.rotation.x = 0.25;
-      const s1 = act(t, 0.57, 3.6, D, 0.78);
-      const s2 = act(t, 0.82, 3.6, D, 0.99);
-      const sw = s1 > 0 && s1 < 1 ? s1 : s2 > 0 && s2 < 1 ? s2 : 0;
-      // swipe arc: 0..0.25 lift, 0.25..0.4 sweep, 0.4..0.6 lift out, 0.6..1 inspect
-      const sweep = smoothstep(0.25, 0.4, sw) - smoothstep(0.4, 0.55, sw) * 0.0;
-      const lift = smoothstep(0.0, 0.2, sw) * (1 - smoothstep(0.25, 0.32, sw)) + smoothstep(0.42, 0.58, sw) * (1 - smoothstep(0.9, 1, sw));
-      const idleSway = Math.sin(time * 0.6) * 0.25;
-      const yaw = sw ? lerp(-0.6, 0.7, sweep) : idleSway;
-      boy.spine.rotation.y = yaw * 0.6;
-      net.position.set(0, 0.55, 0.22);
-      net.rotation.set(1.15 - lift * 0.9 - (sw ? (1 - lift) * 0.15 : 0), yaw, 0);
-      boy.sh.R.rotation.x = -1.2 + lift * 0.4; boy.sh.L.rotation.x = -1.0 + lift * 0.3;
-      boy.el.R.rotation.x = -0.3; boy.el.L.rotation.x = -0.5;
-      boy.sh.R.rotation.z = -0.25; boy.sh.L.rotation.z = 0.35;
-      const inspect = sw > 0.6 ? Math.sin((sw - 0.6) / 0.4 * Math.PI) : 0;
-      boy.neck.rotation.y = inspect * Math.sin(time * 9) * 0.35;
-      boy.neck.rotation.x = 0.25 + inspect * 0.2;
-      if (trig.on('splash1', sw > 0.3 && sw < 0.5)) {
-        net.userData.bag.getWorldPosition(tmp);
-        ctx.splashes.emit(tmp.x, WATER_Y + 0.02, tmp.z, 26, 1.5, 2.2, WATER_Y);
-        ripples.add(tmp.x, tmp.z, 1, time);
-        ctx.sound('splash');
-        // fish scatter!
-        for (const o of fishes) o.ph += 1.3;
+      boy.hips.position.y = boy.hipsHeight - 0.035;
+      boy.spine.rotation.x = 0.15;
+      const hold = Math.sin(time * 0.4) * 0.1;
+      boy.spine.rotation.y = hold * 0.5;
+      // both hands grip the pole; the hoop rests on the water with the bag hanging below
+      boy.root.updateMatrixWorld(true);
+      const fwd = V(-nrm.x, 0, -nrm.z).applyAxisAngle(V(0, 1, 0), hold * 0.6);
+      const grip = boy.root.localToWorld(V(-0.05, 0.58, 0.26));
+      const reach = net.userData.length - 0.22;
+      const drop = clamp((grip.y - (WATER_Y + 0.03 + Math.sin(time * 1.3) * 0.015)) / reach, 0, 0.95);
+      const pdir = fwd.clone().multiplyScalar(Math.sqrt(1 - drop * drop)).add(V(0, -drop, 0)).normalize();
+      net.position.copy(grip).addScaledVector(pdir, -0.22);
+      net.quaternion.setFromUnitVectors(V(0, 1, 0), pdir);
+      levelNetHead(net, Math.sin(time * 1.7) * 0.06);
+      net.userData.bag.scale.set(1, 1 + Math.sin(time * 1.7) * 0.05, 1);
+      net.updateMatrixWorld(true);
+      reachArm(boy, 'R', net.localToWorld(V(0, 0.22, 0)));
+      reachArm(boy, 'L', net.localToWorld(V(0, 0.55, 0)));
+      // eyes on the net, now and then glancing up at a passing dragonfly
+      const glance = smoothstep(0.75, 0.95, Math.sin(time * 0.23));
+      boy.neck.rotation.x = 0.18 - glance * 0.4;
+      boy.neck.rotation.y = glance * 0.5;
+      if (trig.on('netripple', (time % 2.6) < 0.1)) {
+        net.userData.bagPivot.getWorldPosition(tmp);
+        ripples.add(tmp.x, tmp.z, 0.35, time);
       }
       // kingfisher
       const kk = act(t, 0.86, 2.2, D);
@@ -857,10 +855,16 @@ function buildGlade(ctx) {
   g.add(fox.group, rabbit.group);
   const F0 = V(7.5, 0, -84.4), F1 = V(19.4, 0, -85.7), R0 = V(24.2, 0, -86.2);
   const rabbitRun = new Walkway([[24.2, -86.2], [26.6, -90.6], [24.3, -95.2], [28.6, -100.3], [27, -107], [29, -112]]);
-  const foxAway = new Walkway([[24.0, -86.1], [20, -89], [12, -93], [4, -98], [-2, -101]]);
+  // the fox gives chase along the rabbit's zig-zag escape, into the trees
+  const foxChase = new Walkway([[19.4, -85.7], [24.2, -86.2], [26.6, -90.6], [24.3, -95.2], [28.6, -100.3], [27, -107], [29, -112]]);
 
   // picnic couple, watching from their blanket
   const C = V(40.6, 0, -91.6);
+  // a stray football, half-hidden in the meadow
+  const ball = createFootball();
+  ball.position.set(FOOTBALL_SPOT.x, G(FOOTBALL_SPOT.x, FOOTBALL_SPOT.z) + 0.105, FOOTBALL_SPOT.z);
+  ball.rotation.set(0.4, 1.1, 0.2);
+  g.add(ball);
   const picnicGroup = new THREE.Group();
   picnicGroup.position.set(C.x, G(C.x, C.z), C.z);
   picnicGroup.rotation.y = -Math.PI / 2 - 0.15; // facing west toward the drama
@@ -935,43 +939,31 @@ function buildGlade(ctx) {
     audio: { fountain: 0, birds: 0.9, wind: 1.3, grass: 1, water: 0, ducks: 0, chicks: 0 },
     gust: 1,
     update(t, time, dt, D) {
-      // ---- fox
-      const pounce = act(t, 0.565, 11, D);
-      const tau = pounce * 11; // seconds since pounce began
-      if (pounce <= 0) {
+      // ---- fox: careful stalk (freezing with a paw raised), a bottom-wiggle, then the chase
+      const chase = act(t, 0.578, 4.4, D);
+      if (chase <= 0) {
         fox.group.visible = true;
         foxPosAt(t, tmp);
         fox.group.position.set(tmp.x, G(tmp.x, tmp.z), tmp.z);
         faceDir(fox.group, F1.x - F0.x, F1.z - F0.z);
         const distNow = F0.distanceTo(tmp);
         const speed = (foxPosAt(Math.min(1, t + 0.002), dir).distanceTo(tmp)) / (0.002 * D);
-        const freeze = smoothstep(0.5, 0.54, t);
-        fox.gait(distNow / 0.5 * Math.PI * 2, clamp(speed / 0.35) * (1 - freeze), 0.7 + freeze * 0.3);
-        fox.head.rotation.y = Math.sin(time * 0.5) * 0.1 * (1 - freeze);
-        fox.ears.forEach(e => (e.rotation.x = -0.2 * freeze));
-      } else if (tau < 0.9) {
-        const k = tau / 0.9;
-        tmp.copy(F1).lerp(R0, ease(k));
-        fox.group.position.set(tmp.x, G(tmp.x, tmp.z) + Math.sin(k * Math.PI) * 0.85, tmp.z);
-        fox.pounce(k);
-      } else if (tau < 4.2) {
-        fox.body.rotation.x = 0;
-        fox.group.position.set(R0.x - 0.2, G(R0.x, R0.z), R0.z);
-        fox.gait(0, 0, Math.max(0, 1 - (tau - 0.9) * 2) * 0.8);
-        fox.head.rotation.y = Math.sin((tau - 0.9) * 2.2) * 0.7;
-        fox.head.rotation.x = 0.1;
+        const moving = clamp(speed / 0.25);
+        const wiggle = smoothstep(0.54, 0.555, t);
+        fox.stalk(distNow / 0.32 * Math.PI * 2, moving, 1 - moving, wiggle, time);
+        // eyes locked on the rabbit
+        fox.head.rotation.y = Math.sin(time * 0.3) * 0.05;
       } else {
-        const k = (tau - 4.2) / 6.8;
-        const d = k * foxAway.total;
-        foxAway.at(d, tmp, dir);
+        const d = chase * foxChase.total;
+        foxChase.at(d, tmp, dir);
         fox.group.position.copy(tmp);
         faceDir(fox.group, dir.x, dir.z);
-        fox.gait(d / 0.9 * Math.PI * 2, 1, 0);
+        fox.run(d / 1.1 * Math.PI * 2);
         fox.head.rotation.y = 0;
-        fox.group.visible = k < 0.98;
+        fox.group.visible = chase < 0.97;
       }
       // ---- rabbit
-      const flee = act(t, 0.575, 3.4, D);
+      const flee = act(t, 0.565, 3.6, D);
       if (flee <= 0) {
         rabbit.group.visible = true;
         rabbit.group.position.set(R0.x, G(R0.x, R0.z), R0.z);
@@ -990,7 +982,6 @@ function buildGlade(ctx) {
         rabbit.pose(time, { alert: 1, hop: 1 });
         rabbit.group.visible = flee < 0.97;
       }
-      if (trig.on('pounce', pounce > 0.01 && pounce < 0.2)) ctx.sound('rustle');
 
       // ---- couple
       woman.sit(0.0);
@@ -1065,7 +1056,7 @@ function buildPond(ctx) {
   const g = new THREE.Group();
   const r = mulberry32(505);
   const ripples = new Ripples([ctx.pondMesh.material]);
-  const gate = createGate(SPOTS.eastGate, Math.PI / 2, { sign: [['WILLOW PARK', 70, 64]] });
+  const gate = createGate(SPOTS.eastGate, Math.PI / 2, { sign: [['WILLOW PARK', 140, 108], ['EST. 1897', 40, 186]] });
   g.add(gate.group);
   // pond-side bench + lamp
   const bench = createBench();
@@ -1138,7 +1129,7 @@ function buildPond(ctx) {
 
   return {
     group: g, center: V(76, 0, 26),
-    audio: { fountain: 0, birds: 0.9, wind: 0.4, water: 0.25, ducks: 1, chicks: 0 },
+    audio: { fountain: 0, birds: 0.9, wind: 0.4, water: 0, ducks: 1, chicks: 0 },
     update(t, time, dt, D) {
       // ---- ducks
       const s0 = time * 0.32;
@@ -1174,8 +1165,10 @@ function buildPond(ctx) {
         boy.root.position.set(B0.x, G(B0.x, B0.z), B0.z);
         faceDir(boy.root, throwDir.x, throwDir.z);
         // net lies in the grass beside him
-        net.position.set(B0.x + 0.6, G(B0.x + 0.6, B0.z + 0.9) + 0.04, B0.z + 0.9);
+        net.position.set(B0.x + 0.6, G(B0.x + 0.6, B0.z + 0.9) + 0.03, B0.z + 0.9);
         net.rotation.set(Math.PI / 2, 0, 0.6);
+        levelNetHead(net);
+        net.userData.bag.scale.set(1, 0.15, 1); net.userData.wire.scale.set(1, 0.15, 1); // bag collapsed in the grass
         // wind-up (side-arm), throw, follow-through
         const wind = smoothstep(0.05, 0.6, throwK) * (1 - smoothstep(0.7, 0.78, throwK));
         const fling = smoothstep(0.7, 0.8, throwK);
@@ -1241,18 +1234,24 @@ function buildPond(ctx) {
         if (flight < 0) for (let i = 0; i < skipPts.length; i++) trig.on('skip' + i, false);
       } else {
         stone.visible = false;
-        // net over his shoulder
-        boy.hand.R.add(net);
-        net.position.set(0, 0, 0);
-        net.rotation.set(-2.6, 0, 0);
-        boy.sh.R.rotation.set(-2.5, 0, -0.15);
-        boy.el.R.rotation.x = -1.6;
+        // net slung back over his right shoulder, bag swinging behind him
+        boy.spine.add(net);
+        net.position.set(-0.15, 0.22, 0.26);
+        net.rotation.set(-1.1, 0, 0.06);
+        net.userData.bag.scale.set(1, 1, 1); net.userData.wire.scale.set(1, 1, 1);
+        // hand on the pole in front of his shoulder; hoop level behind him, bag swinging below it
+        const holdNet = () => {
+          levelNetHead(net, Math.sin(time * 4.2) * 0.12);
+          net.updateMatrixWorld(true);
+          reachArm(boy, 'R', net.localToWorld(V(0, 0.05, 0)));
+        };
+        holdNet();
         if (tau < LA) {
           walk.at(tau * WALK_SPEED, tmp, dir);
           boy.root.position.copy(tmp);
           faceDir(boy.root, dir.x, dir.z);
           boy.walk(tau * WALK_SPEED / 0.62 * Math.PI, 1);
-          boy.sh.R.rotation.set(-2.5, 0, -0.15);
+          holdNet();
           if (trig.on('gate', tmp.x > 127)) ctx.sound('creak');
         } else if (tau < LA + WAVE) {
           walk.at(walk.total, tmp);
@@ -1271,7 +1270,7 @@ function buildPond(ctx) {
           boy.root.position.copy(tmp);
           faceDir(boy.root, dir.x, dir.z);
           boy.walk(d / 0.62 * Math.PI, 1);
-          boy.sh.R.rotation.set(-2.5, 0, -0.15);
+          holdNet();
         }
       }
       if (walkK <= 0 && net.parent !== g) {

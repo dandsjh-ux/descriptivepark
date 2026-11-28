@@ -290,16 +290,23 @@ export class Person {
     const h = this.head;
     if (type === 'cap') {
       const m = M(o.hatColor ?? '#c0392b');
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), m);
-      crown.position.y = hr * 1.05;
+      // crown sits on top of the head so the eyes and face stay visible
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.06, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), m);
+      crown.position.y = hr * 1.32;
+      crown.scale.set(1, 0.85, 1.02);
       crown.castShadow = true;
       h.add(crown);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.9, hr * 0.9, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), m);
-      brim.position.set(0, hr * 1.12, hr * 0.55);
-      brim.scale.set(1, 1, 1.1);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.06, hr * 1.04, hr * 0.12, 18, 1, true), m);
+      band.position.y = hr * 1.27;
+      h.add(band);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.9, hr * 0.9, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), m);
+      brim.position.set(0, hr * 1.24, hr * 0.62);
+      brim.scale.set(0.95, 1, 0.9);
+      brim.rotation.x = 0.12;
+      brim.castShadow = true;
       h.add(brim);
       const btn = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), m);
-      btn.position.y = hr * 2.15;
+      btn.position.y = hr * 2.22;
       h.add(btn);
     }
     if (type === 'flatcap') {
@@ -384,27 +391,79 @@ export class Person {
 }
 
 /** A child's butterfly net: pole + rim + translucent mesh bag. */
+/**
+ * A child's dip net: a pole with a round hoop at the end and a mesh bag that hangs
+ * below the hoop — wide opening at the top, pointed end at the bottom.
+ * Local +y runs along the pole. Call levelNetHead(net) after posing so the hoop stays
+ * level and the bag always hangs straight down.
+ */
 export function createNet() {
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 1.3, 6), M('#c79a5a'));
-  pole.position.y = 0.65;
+  const L = 1.25, R = 0.17, H = 0.36;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, L, 8), M('#c79a5a'));
+  pole.position.y = L / 2;
+  pole.castShadow = true;
   g.add(pole);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.008, 6, 20), M('#2a5a9a', { metalness: 0.3 }));
-  rim.position.y = 1.47;
-  rim.rotation.x = Math.PI / 2;
-  g.add(rim);
-  const bagGeo = new THREE.ConeGeometry(0.17, 0.38, 16, 4, true);
-  bagGeo.rotateX(Math.PI);          // wide end up
-  bagGeo.translate(0, -0.19, 0);    // hang below the rim
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), M('#d6332a'));
+  grip.position.y = 0.12;
+  g.add(grip);
+  // the head: hoop + bag, attached at the tip of the pole
+  const head = new THREE.Group();
+  head.position.y = L;
+  g.add(head);
+  const rimMat = M('#2a5a9a', { metalness: 0.3 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.009, 6, 28), rimMat);
+  rim.rotation.x = Math.PI / 2;               // horizontal hoop
+  rim.position.z = R;                         // pole meets the hoop at its near edge
+  rim.castShadow = true;
+  head.add(rim);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.06, 8), rimMat);
+  head.add(ferrule);
+  const bagGeo = new THREE.ConeGeometry(R, H, 18, 5, true);
+  bagGeo.rotateX(Math.PI);                    // point at the bottom
+  bagGeo.translate(0, -H / 2, 0);             // wide opening level with the hoop
   const bag = new THREE.Mesh(bagGeo,
-    new THREE.MeshStandardMaterial({ color: '#7ad0e0', transparent: true, opacity: 0.5, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }));
-  bag.position.y = 1.47;
-  g.add(bag);
-  const wire = new THREE.Mesh(bag.geometry, new THREE.MeshBasicMaterial({ color: '#e8fbff', wireframe: true, transparent: true, opacity: 0.35 }));
-  wire.position.copy(bag.position);
-  g.add(wire);
-  g.userData.bag = bag;
+    new THREE.MeshStandardMaterial({ color: '#8ad8e6', transparent: true, opacity: 0.45, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }));
+  bag.position.z = R;
+  head.add(bag);
+  const wire = new THREE.Mesh(bagGeo, new THREE.MeshBasicMaterial({ color: '#f0fcff', wireframe: true, transparent: true, opacity: 0.45 }));
+  wire.position.z = R;
+  head.add(wire);
+  g.userData = { bag, wire, head, bagPivot: head, length: L };
   return g;
+}
+
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+/** Keep the hoop level (bag hanging straight down), facing the way the pole points. */
+export function levelNetHead(net, swing = 0) {
+  net.updateWorldMatrix(true, false);
+  net.getWorldQuaternion(_q);
+  _v.set(0, 1, 0).applyQuaternion(_q);        // pole direction in world
+  const yaw = Math.atan2(_v.x, _v.z);
+  _q2.setFromAxisAngle(_up, yaw);
+  if (swing) _q2.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), swing));
+  net.userData.head.quaternion.copy(_q.invert()).multiply(_q2);
+}
+
+/**
+ * Two-bone reach: bend a person's arm so the hand lands on a world-space point.
+ * side: 'L' | 'R'
+ */
+export function reachArm(person, side, target) {
+  const sh = person.sh[side], el = person.el[side];
+  const parent = sh.parent;
+  parent.updateWorldMatrix(true, false);
+  const t = parent.worldToLocal(target.clone()).sub(sh.position);
+  const s = person.root.scale.x;
+  const a = (person.armLen + 0.02), b = (person.armLen * 0.95 + 0.04);
+  const c = Math.min(Math.max(t.length() / 1, 0.05), a + b - 0.002);
+  void s;
+  const dir = t.clone().normalize();
+  const alpha = Math.acos(THREE.MathUtils.clamp((a * a + c * c - b * b) / (2 * a * c), -1, 1));
+  const flex = Math.PI - Math.acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
+  const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  sh.quaternion.copy(q1).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), alpha));
+  el.rotation.set(-flex, 0, 0);
 }
 
 /** A walking cane */

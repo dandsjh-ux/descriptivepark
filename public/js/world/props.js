@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  heightAt, SPOTS, PLAZA_R, PARK_HALF, isLawn, distStream, pondDist, streamCurve, STREAM_HALF_W, POND, WATER_Y, distPath, distToTrack,
+  heightAt, SPOTS, PLAZA_R, PARK_HALF, isLawn, distStream, pondDist, streamCurve, STREAM_HALF_W, POND, WATER_Y, distPath, distToTrack, FOOTBALL_SPOT,
 } from './layout.js';
 import { SCENES } from './paths.js';
 import { mat, mesh, mulberry32, rr, canvasTex, lumpify, paint, addWind, softDotTexture, globalUniforms, taperedTube, bakeGroup } from './util.js';
@@ -207,17 +207,31 @@ function gateLeaf(width = 2.2, h = 2.3) {
   return g;
 }
 
-function signTexture(lines, w = 512, h = 256, bg = '#2b4a3a') {
-  return canvasTex(w, h, (g) => {
+/** Painted sign: every line is shrunk if needed so it always fits inside the gold border. */
+function signTexture(lines, w = 1024, h = 256, bg = '#2b4a3a') {
+  const t = canvasTex(w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#e5c97a'; g.lineWidth = 10; g.strokeRect(12, 12, w - 24, h - 24);
+    const inset = Math.round(h * 0.07);
+    g.strokeStyle = '#e5c97a'; g.lineWidth = Math.max(6, h * 0.035);
+    g.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+    g.lineWidth = Math.max(2, h * 0.01);
+    g.strokeRect(inset * 1.7, inset * 1.7, w - inset * 3.4, h - inset * 3.4);
     g.fillStyle = '#f5e6bd';
     g.textAlign = 'center'; g.textBaseline = 'middle';
+    const maxW = w - inset * 5;
     lines.forEach(([text, size, y]) => {
-      g.font = `bold ${size}px Georgia, serif`;
+      let fs = size;
+      g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+      while (g.measureText(text).width > maxW && fs > 8) {
+        fs -= 2;
+        g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+      }
+      g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = fs * 0.08; g.shadowOffsetY = fs * 0.04;
       g.fillText(text, w / 2, y);
     });
   });
+  t.anisotropy = 8;
+  return t;
 }
 
 export function createGate(at, facing, { sign = null, openAmount = 1 } = {}) {
@@ -244,8 +258,9 @@ export function createGate(at, facing, { sign = null, openAmount = 1 } = {}) {
     g.add(bar);
   }
   if (sign) {
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshStandardMaterial({ map: signTexture(sign, 512, 128), roughness: 0.6 }));
-    plaque.position.set(0, 4.05, 0.06);
+    // 3.9 m x 0.92 m plaque (texture keeps the same aspect ratio so lettering isn't squashed)
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.92), new THREE.MeshStandardMaterial({ map: signTexture(sign, 1024, 242), roughness: 0.6 }));
+    plaque.position.set(0, 4.0, 0.06);
     g.add(plaque);
     const back = plaque.clone(); back.rotation.y = Math.PI; back.position.z = -0.06; g.add(back);
   }
@@ -532,6 +547,7 @@ export function createFlowers(quality = 1) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad;
     const x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
     if (distToTrack(x, z) < 1.4 || distToTrack(x, z, camLine) < 1.6) return null;
+    if (Math.hypot(x - FOOTBALL_SPOT.x, z - FOOTBALL_SPOT.z) < 0.8) return null;
     return isLawn(x, z, 0.2) ? [x, z, 1.05] : null;
   };
   // glade wildflowers
@@ -722,13 +738,18 @@ export function createBin() {
 
 export function createNoticeBoard() {
   const g = new THREE.Group();
-  const tex = signTexture([['WILLOW PARK', 56, 60], ['Gates close at dusk', 30, 130], ['Please keep dogs on leads', 26, 175], ['Do not feed bread to the ducks', 24, 215]], 512, 256, '#27412f');
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.06), [woodMat, woodMat, woodMat, woodMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), woodMat]);
-  board.position.y = 1.5; board.castShadow = true; g.add(board);
-  for (const sx of [-0.7, 0.7]) {
-    const p = mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), woodMat); p.position.set(sx, 0.8, -0.05); g.add(p);
+  const tex = signTexture([
+    ['WILLOW PARK', 96, 92],
+    ['Gates close at dusk', 50, 200],
+    ['Please keep dogs on leads', 44, 268],
+    ['Do not feed bread to the ducks', 44, 336],
+  ], 800, 436, '#27412f');
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 0.06), [woodMat, woodMat, woodMat, woodMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), woodMat]);
+  board.position.y = 1.55; board.castShadow = true; g.add(board);
+  for (const sx of [-1, 1]) {
+    const p = mesh(new THREE.BoxGeometry(0.1, 2.2, 0.1), woodMat); p.position.set(sx * 1.0, 1.1, -0.05); g.add(p);
   }
-  const roof = mesh(new THREE.BoxGeometry(1.9, 0.06, 0.35), woodMat); roof.position.y = 1.95; roof.rotation.x = 0.2; g.add(roof);
+  const roof = mesh(new THREE.BoxGeometry(2.6, 0.06, 0.4), woodMat); roof.position.y = 2.24; roof.rotation.x = 0.2; g.add(roof);
   return g;
 }
 
@@ -953,3 +974,35 @@ export function createMotes(count = 1600) {
 }
 
 export { stoneMat, woodMat, ironMat, greenIron, glowTex };
+
+/** Classic black-and-white football: white ball with 12 black pentagon patches, a little grass-stained. */
+export function createFootball(radius = 0.105) {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: 0.45 });
+  const black = new THREE.MeshStandardMaterial({ color: '#1c1c20', roughness: 0.5 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 20), white);
+  ball.castShadow = true;
+  g.add(ball);
+  // the 12 vertices of an icosahedron give the pentagon centres of a truncated icosahedron
+  const ico = new THREE.IcosahedronGeometry(1, 0);
+  const pos = ico.attributes.position;
+  const seen = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    if (seen.some(o => o.distanceTo(v) < 1e-3)) continue;
+    seen.push(v.clone());
+  }
+  for (const n of seen) {
+    // a pentagon that hugs the sphere: a shallow 5-sided cap
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.36, radius * 0.36, radius * 0.06, 5), black);
+    cap.position.copy(n).multiplyScalar(radius * 0.985);
+    cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    g.add(cap);
+  }
+  // a grass stain on one side
+  const stain = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.004, 16, 8, 0, Math.PI * 0.7, Math.PI * 0.55, Math.PI * 0.35),
+    new THREE.MeshStandardMaterial({ color: '#7a8a4a', transparent: true, opacity: 0.35, roughness: 1, depthWrite: false }));
+  g.add(stain);
+  return g;
+}

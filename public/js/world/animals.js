@@ -584,6 +584,57 @@ export class Fox {
     this.tail.rotation.x = -0.15 + crouch * 0.45 + Math.sin(phase * 0.5) * 0.06;
     this.tail.rotation.y = Math.sin(phase * 0.5) * 0.18;
     this.head.rotation.x = crouch * 0.2;
+    this.head.position.set(0, 0.13, 0.24);
+  }
+  /**
+   * Stalking: belly low, head level and pushed forward, ears pricked, tail held low and
+   * straight. Slow four-beat steps; when it freezes one front paw stays lifted.
+   * phase: step cycle (radians), moving 0..1, pawLift 0..1, wiggle 0..1 (pre-chase bottom wiggle)
+   */
+  stalk(phase, moving, pawLift = 0, wiggle = 0, time = 0) {
+    const offs = [0, 0.5, 0.75, 0.25];
+    this.legs.forEach((l, i) => {
+      const front = i < 2;
+      const c = ((phase / (Math.PI * 2) + offs[i]) % 1 + 1) % 1;
+      const lift = c < 0.25 ? Math.sin((c / 0.25) * Math.PI) * moving : 0;
+      const drift = (c < 0.25 ? -1 + (c / 0.25) * 2 : 1 - ((c - 0.25) / 0.75) * 2) * 0.22 * moving;
+      if (front) {
+        l.rotation.x = -0.15 - drift - lift * 0.35;
+        l.userData.knee.rotation.x = -0.75 - lift * 0.8;
+      } else {
+        l.rotation.x = 0.55 - drift * 0.8 - lift * 0.2;
+        l.userData.knee.rotation.x = 0.95 + lift * 0.5;
+      }
+    });
+    if (pawLift > 0) {
+      const l = this.legs[0];
+      l.rotation.x = l.rotation.x * (1 - pawLift) + -0.7 * pawLift;
+      l.userData.knee.rotation.x = l.userData.knee.rotation.x * (1 - pawLift) + -1.6 * pawLift;
+    }
+    this.body.position.y = this.baseY - 0.1 + Math.sin(phase * 2) * 0.006 * moving;
+    this.body.rotation.x = 0.05;
+    this.body.rotation.z = Math.sin(time * 22) * 0.06 * wiggle;
+    this.head.position.set(0, 0.075, 0.29);
+    this.head.rotation.x = -0.1;
+    this.ears.forEach(e => (e.rotation.x = 0.22));
+    this.tail.rotation.x = -0.6;
+    this.tail.rotation.y = Math.sin(time * 1.5) * 0.06 + Math.sin(time * 22) * 0.25 * wiggle;
+  }
+  /** full gallop */
+  run(phase) {
+    this.legs.forEach((l, i) => {
+      const s = Math.sin(phase + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.35);
+      l.rotation.x = s * 0.95;
+      l.userData.knee.rotation.x = (i < 2 ? -1 : 1) * Math.max(0, -s) * 0.9;
+    });
+    this.body.position.y = this.baseY + Math.abs(Math.sin(phase)) * 0.06;
+    this.body.rotation.x = Math.sin(phase) * 0.12;
+    this.body.rotation.z = 0;
+    this.head.position.set(0, 0.11, 0.26);
+    this.head.rotation.x = -Math.sin(phase) * 0.1;
+    this.ears.forEach(e => (e.rotation.x = -0.45));
+    this.tail.rotation.x = -0.35 + Math.sin(phase) * 0.1;
+    this.tail.rotation.y = 0;
   }
   pounce(k) {
     this.legs.forEach((l, i) => {

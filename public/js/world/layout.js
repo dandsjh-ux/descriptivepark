@@ -156,3 +156,6 @@ export function distToTrack(x, z, pts = GLADE_TRACK) {
   }
   return best;
 }
+
+// a stray football left in the wildflower glade (grass is flattened around it)
+export const FOOTBALL_SPOT = new THREE.Vector3(18.4, 0, -81.4);
