@@ -16,8 +16,16 @@ stars, and the final ranking is revealed by animal.
 | 4 | **The Wildflower Glade** | Poppies, daisies, buttercups and bluebells ripple in gusts of wind with drifting dandelion seeds. A fox stalks and pounces at a rabbit that zig-zags away, while a couple on a picnic blanket watch and point. |
 | 5 | **The Duck Pond** | A mother duck leads her ducklings, a drake dabbles, a frog sits on a lily pad. The boy skims a stone (seven skips!), cheers, picks up his net and walks out of the east gate — turning to wave goodbye before heading home past the lit windows. |
 
-Everything is generated procedurally in code (no image/model/audio files) — including
-the ambient soundscape (wind, leaves, stream, fountain, birdsong, chicks, ducks).
+The park itself is generated procedurally in code (no image or model files). Sound comes from
+looped recordings in `public/audio/` that crossfade as you move between places:
+
+| File | Plays in |
+|------|----------|
+| `park-ambience.mp3` | everywhere (lobby, every place, voting, results) |
+| `fountain.mp3` | The Fountain Gate |
+| `river.mp3` | The Babbling Stream |
+| `wildflower-wind.mp3` | The Wildflower Glade |
+| `pond.mp3` + `ducks.mp3` | The Duck Pond |
 
 ## How a game runs
 

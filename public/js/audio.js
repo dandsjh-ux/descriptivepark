@@ -1,22 +1,28 @@
 /*
  * Park soundtrack from recorded audio files (looped, crossfaded per scene):
- *   - park-ambience.mp3 : plays everywhere in the park
- *   - fountain.mp3      : layered in for "The Fountain Gate"
- *   - river.mp3         : layered in for "The Babbling Stream"
+ *   - park-ambience.mp3   : plays everywhere in the park
+ *   - fountain.mp3        : layered in for "The Fountain Gate"
+ *   - river.mp3           : layered in for "The Babbling Stream"
+ *   - wildflower-wind.mp3 : layered in for "The Wildflower Glade"
+ *   - pond.mp3 + ducks.mp3: layered in for "The Duck Pond"
  * Only these recordings are used — there are no generated sounds or effects.
  */
 const TRACKS = {
   ambience: { src: '/audio/park-ambience.mp3', volume: 0.55 },
   fountain: { src: '/audio/fountain.mp3', volume: 0.75 },
   river: { src: '/audio/river.mp3', volume: 0.8 },
+  wind: { src: '/audio/wildflower-wind.mp3', volume: 0.8 },
+  pond: { src: '/audio/pond.mp3', volume: 0.7 },
+  ducks: { src: '/audio/ducks.mp3', volume: 0.75 },
 };
+const NAMES = Object.keys(TRACKS);
 
 export class ParkAudio {
   constructor() {
     this.ctx = null;
     this.enabled = true;
-    this.level = { ambience: 1, fountain: 0, river: 0 };   // current (smoothed)
-    this.target = { ambience: 1, fountain: 0, river: 0 };  // where we're fading to
+    this.level = Object.fromEntries(NAMES.map(n => [n, n === 'ambience' ? 1 : 0])); // current (smoothed)
+    this.target = { ...this.level };                                                 // where we're fading to
     this.tracks = {};
   }
 
@@ -66,6 +72,9 @@ export class ParkAudio {
     this.target.ambience = 1;
     this.target.fountain = mix?.fountain ? Math.min(1, mix.fountain) : 0;
     this.target.river = mix?.water ? Math.min(1, mix.water) : 0;
+    this.target.wind = mix?.grass ? Math.min(1, mix.grass) : 0;     // wildflower glade
+    this.target.pond = mix?.ducks ? Math.min(1, mix.ducks) : 0;     // duck pond
+    this.target.ducks = mix?.ducks ? Math.min(1, mix.ducks) : 0;
   }
 
   update(dt) {
