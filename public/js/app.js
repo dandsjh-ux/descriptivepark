@@ -255,7 +255,6 @@ function showPicker(taken) {
     grid.appendChild(b);
   }
   updateAnimalGrid(taken);
-  setTimeout(() => $('playerName').focus(), 200);
 }
 function updateAnimalGrid(taken) {
   for (const b of $('animalGrid').children) {
@@ -266,15 +265,13 @@ function updateAnimalGrid(taken) {
   validatePick();
 }
 function validatePick() {
-  $('joinBtn').disabled = !($('playerName').value.trim() && selectedAnimal);
+  $('joinBtn').disabled = !selectedAnimal;
 }
-$('playerName').addEventListener('input', validatePick);
-$('playerName').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('joinBtn').disabled) $('joinBtn').click(); });
 $('joinBtn').addEventListener('click', () => {
   audio.start();
   $('pickError').textContent = '';
   $('joinBtn').disabled = true;
-  socket.emit('player:join', { code, name: $('playerName').value, animal: selectedAnimal }, res => {
+  socket.emit('player:join', { code, animal: selectedAnimal }, res => {
     if (res?.error) { $('pickError').textContent = res.error; validatePick(); return; }
     store.set('park-player-' + code, res.token);
     setRole('player');
@@ -620,8 +617,7 @@ function renderResults() {
     const a = animal(r.animal);
     const d = document.createElement('div');
     d.className = `pod p${i + 1}`;
-    d.innerHTML = `<div class="em">${a.emoji}</div><div class="nm"><span class="reveal-name">${escapeHtml(r.name)}</span></div>
-      <div class="an">the ${a.name}</div><div class="sc">⭐ ${r.total}</div><div class="block">${['🥇', '🥈', '🥉'][i]}</div>`;
+    d.innerHTML = `<div class="em">${a.emoji}</div><div class="nm"><span class="reveal-name">The ${a.name}</span></div><div class="sc">⭐ ${r.total}</div><div class="block">${['🥇', '🥈', '🥉'][i]}</div>`;
     pod.appendChild(d);
   }
   const list = $('ranking');
@@ -633,19 +629,13 @@ function renderResults() {
     li.innerHTML = `<span class="rk">${r.rank}</span><span class="em">${a.emoji}</span>
       <span class="who"><b class="nm">${a.name}</b><span>${r.words} words · ${r.paragraphs} paragraph${r.paragraphs === 1 ? '' : 's'}</span></span>
       <span class="pts">⭐ ${r.total}<small>avg ${r.avg.toFixed(1)}</small></span>`;
-    li.dataset.name = r.name;
-    li.dataset.animal = a.name;
     list.appendChild(li);
   });
   // reveal from last place upward, then names flip in, podium last
   const items = [...list.children].reverse();
   items.forEach((li, k) => setTimeout(() => {
     li.classList.add('show');
-    setTimeout(() => {
-      const nm = li.querySelector('.nm');
-      nm.innerHTML = `<span class="reveal-name">${escapeHtml(li.dataset.name)}</span> <span class="muted" style="font-weight:600;font-size:13px">the ${li.dataset.animal}</span>`;
-      audio.play('skip', { i: k % 6 });
-    }, 500);
+    audio.play('skip', { i: k % 6 });
   }, 600 + k * 700));
   const after = 600 + items.length * 700 + 400;
   [...pod.children].forEach((d, k) => setTimeout(() => d.classList.add('show'), after + [1, 0, 2][k] * 500));
@@ -656,7 +646,7 @@ function renderResults() {
     const a = animal(b.animal);
     const div = document.createElement('div');
     div.className = 'best-item';
-    div.innerHTML = `<div class="bh">${SCENES[b.sceneIndex].title} — ${a.emoji} ${escapeHtml(b.name)} · ⭐ ${b.avg.toFixed(1)}</div><p></p>`;
+    div.innerHTML = `<div class="bh">${SCENES[b.sceneIndex].title} — ${a.emoji} The ${a.name} · ⭐ ${b.avg.toFixed(1)}</div><p></p>`;
     div.querySelector('p').textContent = b.text;
     best.appendChild(div);
   }
@@ -696,7 +686,7 @@ $('exportBtn').addEventListener('click', () => {
     if (!res?.players) return;
     const lines = [`Willow Park — descriptive writing (room ${room.code})`, new Date().toLocaleString(), ''];
     for (const p of res.players) {
-      lines.push('='.repeat(60), `${p.name} (the ${p.animal})`, '='.repeat(60));
+      lines.push('='.repeat(60), `The ${p.animal}`, '='.repeat(60));
       p.texts.forEach((t, i) => {
         const r = p.ratings.find(x => x.sceneIndex === i);
         lines.push('', `${i + 1}. ${SCENES[i].title}${r ? `  — ⭐ ${r.avg.toFixed(1)} from ${r.votes} rating${r.votes === 1 ? '' : 's'}` : ''}`, (t || '').trim() || '(nothing written)');

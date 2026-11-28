@@ -433,12 +433,10 @@ io.on('connection', socket => {
     socket.join('watch:' + room.code);
   });
 
-  socket.on('player:join', ({ code, name, animal } = {}, cb) => {
+  socket.on('player:join', ({ code, animal } = {}, cb) => {
     const room = rooms.get(String(code || '').toUpperCase());
     if (!room) return ack(cb, { error: 'Room not found.' });
     if (room.phase === 'results' || room.phase === 'collecting') return ack(cb, { error: 'This game has finished.' });
-    name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-    if (!name) return ack(cb, { error: 'Please type your name.' });
     if (!ANIMAL_IDS.has(animal)) return ack(cb, { error: 'Pick an animal.' });
     if ([...room.players.values()].some(p => p.animal === animal)) {
       return ack(cb, { error: 'Someone just took that animal — pick another!' });
@@ -447,7 +445,7 @@ io.on('connection', socket => {
     const p = {
       id: id(9),
       token: id(18),
-      name,
+      name: ANIMALS.find(a => a.id === animal).name, // players are known only by their animal
       animal,
       socketId: socket.id,
       connected: true,

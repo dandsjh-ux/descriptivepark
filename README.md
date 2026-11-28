@@ -4,7 +4,7 @@ A multiplayer **three.js** game for the classroom. The host (teacher) shares a l
 students pick a cute animal nickname, then everyone floats through a spring park at
 golden hour — five places, each with its own little story — and writes a description of
 each one. At the end the scenes replay while everyone rates each paragraph out of five
-stars, and the final ranking reveals who was behind each animal.
+stars, and the final ranking is revealed by animal.
 
 ## The five places
 
@@ -23,15 +23,15 @@ the ambient soundscape (wind, leaves, stream, fountain, birdsong, chicks, ducks)
 
 1. **Host** opens the site → *Create a room* (choose writing time per place and voting time).
 2. Share the link shown (e.g. `https://your-app.onrender.com/r/ABCDE`) — it brings students straight into the room.
-3. **Students** type their first name (kept secret) and pick one of 12 animals (🐰🦊🐼🐨🐧🦉🦔🦦🐱🐶🐥🐹).
+3. **Students** just pick one of 12 animals (🐰🦊🐼🐨🐧🦉🦔🦦🐱🐶🐥🐹) — that animal is their nickname; no names are entered.
 4. Host presses **Open the gates**. Each place starts with an 8-second float, then the writing timer runs.
    Students can drag to look around and use **W A S D** (after clicking the scene) to drift a little.
    The writing box has sense prompts (see / hear / smell / touch / feelings / simile…) and a word bank.
    The host can pause, add 30 s, or skip ahead, and sees live word counts.
 5. **Voting**: each place replays in the background while paragraphs are shown one at a time,
    anonymously. Students rate each one 1–5 ⭐ (they can't rate their own).
-6. **Results**: the ranking is revealed from last to first, names flip in next to their animals,
-   and the best-rated paragraph for each place is shown. The host can download all the writing as a text file.
+6. **Results**: the ranking of animals is revealed from last to first, and the best-rated
+   paragraph for each place is shown. The host can download all the writing as a text file.
 
 Drafts are saved continuously (server + browser), so refreshing the page or a dropped connection loses nothing.
 Rooms hold up to 12 players (one per animal) and live in server memory.
