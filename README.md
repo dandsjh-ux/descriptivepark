@@ -96,9 +96,14 @@ Walk anywhere in the park in first person (`/explore.html`):
 - **The Park Keeper's Treasure:** clue 1 is handed over at the gate; each clue's riddle leads to the
   next hidden scroll (fountain → great oak → stream bridge → lost football → weeping willow), and the
   last one leads to a treasure chest by the east gate. 💡 Hint shows an arrow and marks the minimap.
-- **Mini-games** at signposts, each earning a badge: 🐦 feed the birds (throw crumbs), 🌳 climb the
-  great oak (alternate left/right, hold on when acorns fall), 🎣 fish in the stream (cast, strike,
-  stop the arrow in the green — then let the fish go), 🪨 skip stones (power + flat angle).
+- **Sealed clues:** every scroll after the first is sealed with wax. Its riddle is only revealed once
+  you win the mini-game linked to it (play it straight from the scroll, or at its signpost).
+- **Mini-games**, each with a goal shown before it starts and on screen while playing, and a badge:
+  - 🐦 *Feed the Birds* (fountain) — feed all 10 birds in 35 s with only 14 handfuls; greedy pigeons steal crumbs.
+  - 🌳 *Climb the Great Oak* — reach the kite (20 m) in 35 s; alternate left/right, hold on when acorns fall.
+  - 🎣 *Go Fishing* (bridge) — catch 5 fish in 75 s; ignore fake nibbles, strike fast, stop the arrow in the green.
+  - ⚽ *Keepy-Uppy* (poppy meadow) — 10 kicks in a row in 60 s; the ball speeds up and the window shrinks.
+  - 🪨 *Skip Stones* (pond) — make one stone skip 7 times with 5 stones; fast power and angle bars.
 - **Controls:** keyboard & mouse (WASD/arrows, Shift run, mouse look, E use, H hint, Esc pause) or
   tablet (thumb-stick, drag to look, ✋ and 💡 buttons). Clue text can be read aloud.
 

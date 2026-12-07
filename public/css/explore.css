@@ -67,6 +67,8 @@ body.in-mg .quest, body.in-mg #minimap, body.in-mg .pause-btn { display: none; }
 #mgZone { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #7ad06a, #4f9a3a); }
 #mgNeedle { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #3a2a1c; border-radius: 3px; }
 #mgBarLabel { position: absolute; inset: 0; display: grid; place-items: center; font: 800 13px var(--font-body); color: rgba(58, 42, 28, .7); pointer-events: none; }
+.mg-goal { margin: 6px 0 2px; padding: 6px 10px; border-radius: 10px; background: #fff3c4; border: 2px solid #e8b84a; font: 800 16px var(--font-body); color: #6a3f00; }
+.mg-goal:empty { display: none; }
 .mg-msg { min-height: 1.4em; margin: 4px 0 0; font: 700 18px var(--font-head); color: var(--leaf); }
 .mg-buttons { position: absolute; left: 0; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); display: none; justify-content: center; gap: 14px; z-index: 6; padding: 0 12px; }
 body.in-mg .mg-buttons { display: flex; }

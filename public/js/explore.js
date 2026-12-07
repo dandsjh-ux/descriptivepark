@@ -2,8 +2,9 @@
  * Willow Park Explorer — single-player first-person free roam.
  *  - Treasure hunt: clue 1 is given at the gate; each clue's riddle leads to the next
  *    hidden scroll; the last one leads to the Park Keeper's treasure chest.
- *  - Mini-games at four spots: feed the birds (fountain), climb the oak, fish in the
- *    stream, skip stones on the pond. Each one earns a badge.
+ *  - Every scroll after the first is SEALED: it is only revealed once the player wins the
+ *    mini-game linked to it (feed the birds, climb the oak, fish, keepy-uppy, skip stones).
+ *    Each game has a clear goal shown before it starts, and earns a badge.
  *  - Keyboard + mouse (pointer lock) or tablet (virtual joystick, drag to look).
  */
 import * as THREE from 'three';
@@ -15,6 +16,7 @@ import {
 import { SCENES, OAK, OAK_SPIN } from './world/paths.js';
 import { Bird, Fish } from './world/animals.js';
 import { Ripples } from './world/water.js';
+import { createFootball } from './world/props.js';
 import { canvasTex, softDotTexture, clamp, lerp, ease } from './world/util.js';
 
 const $ = id => document.getElementById(id);
@@ -58,7 +60,31 @@ const STATIONS = {
   feed: { name: 'Feed the Birds', badge: '🐦', badgeName: 'Bird Friend', icon: '🐦', pos: V(-7.5, 0, 89.4), yaw: 0, pitch: -0.4, face: V(0.3, 0, 1) },
   climb: { name: 'Climb the Great Oak', badge: '🌳', badgeName: 'Tree Climber', icon: '🌳', pos: polar(a0 - 0.25, 4.4), face: V(Math.cos(a0 - 0.25), 0, Math.sin(a0 - 0.25)) },
   fish: { name: 'Go Fishing', badge: '🎣', badgeName: 'Gentle Angler', icon: '🎣', pos: fishBank.P.clone().addScaledVector(fishBank.N, STREAM_HALF_W + 1.9) },
+  kick: { name: 'Keepy-Uppy', badge: '⚽', badgeName: 'Keepy-Uppy Champ', icon: '⚽', pos: FOOTBALL_SPOT.clone().add(V(-1.6, 0, 3.4)), yaw: 0.2, pitch: -0.05, face: V(0, 0, 1) },
   skip: { name: 'Skip Stones', badge: '🪨', badgeName: 'Skipping Star', icon: '🪨', pos: V(71, 0, 6.8), yaw: Math.PI, pitch: -0.12, face: V(0, 0, -1) },
+};
+// the goal of each game, shown before it starts and at the top of the screen while playing
+const GOALS = {
+  feed: {
+    goal: 'Feed all 10 birds in 35 seconds. You only have 14 handfuls of crumbs!',
+    how: 'Throw crumbs right next to a hungry bird — birds only notice crumbs that land close to them. Careful: the greedy pigeons keep eating even when they are full!',
+  },
+  climb: {
+    goal: 'Climb 20 metres to the stuck kite in 35 seconds.',
+    how: 'Press LEFT, RIGHT, LEFT, RIGHT… Pressing the same side twice makes you slip. When an acorn falls, HOLD ON quickly or you get knocked down!',
+  },
+  fish: {
+    goal: 'Catch 5 fish in 75 seconds.',
+    how: 'Cast, then wait. Small nibbles are tricks — only STRIKE when the bobber dives under and you see “Strike!”. Then stop the arrow inside the green to reel the fish in.',
+  },
+  kick: {
+    goal: 'Do 10 keepy-ups in a row before the time (60 s) runs out.',
+    how: 'Kick when the ball drops into the green zone, just above your foot. Too early or too late and the streak starts again. Every kick makes the ball faster!',
+  },
+  skip: {
+    goal: 'Make ONE stone skip 7 times. You have 5 stones.',
+    how: 'Stop the POWER bar in the green (full power), then stop the ANGLE bar in the green (nice and flat). Both bars are fast!',
+  },
 };
 STATIONS.fish.yaw = Math.atan2(fishBank.N.x, fishBank.N.z); // face the water (−N)
 STATIONS.fish.pitch = -0.32;
@@ -74,6 +100,8 @@ const CLUES = [
   { at: V(52.6, 0, 32.8), text: 'This is the last clue! The treasure is by the gate where you can see houses. Look next to the lamp post.' },
 ];
 const TREASURE = V(124.3, 0, 26.6);
+// each scroll (clue index) is sealed until this mini-game has been won
+const SEAL = { 1: 'feed', 2: 'climb', 3: 'fish', 4: 'kick', 5: 'skip' };
 
 // ------------------------------------------------------------ game state
 const G = {
@@ -172,7 +200,12 @@ function near(pos, r) { return Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) < r;
 function currentInteract() {
   if (G.phase !== 'play') return null;
   const c = G.clue;
-  if (c >= 1 && c < CLUES.length && scrolls[c] && near(scrolls[c].position, 2.2)) return { label: 'Pick up the clue', icon: '📜', act: () => findClue(c) };
+  if (c >= 1 && c < CLUES.length && scrolls[c] && near(scrolls[c].position, 2.2)) {
+    const sealed = !G.badges.has(STATIONS[SEAL[c]].badge);
+    return sealed
+      ? { label: 'Sealed clue — break the seal', icon: '🔒', act: () => sealedClue(c) }
+      : { label: 'Pick up the clue', icon: '📜', act: () => findClue(c) };
+  }
   if (c >= CLUES.length && !G.finished && near(chest.position, 2.4)) return { label: 'Open the treasure chest', icon: '🧰', act: openChest };
   for (const [key, st] of Object.entries(STATIONS)) {
     if (near(st.pos, 2.4)) return { label: `${st.name}`, icon: st.icon, act: () => startGame(key) };
@@ -212,7 +245,10 @@ function updateQuest() {
   // G.clueShown = the clue whose riddle we're following; G.clue = index of the next scroll to find
   const shown = G.clueShown ?? 0;
   $('clueNum').textContent = String(shown + 1);
-  $('questText').textContent = G.finished ? 'You found the treasure! Keep exploring and try every game.' : CLUES[shown].text;
+  const sealKey = G.sealed === G.clue ? SEAL[G.clue] : null;
+  $('questText').textContent = G.finished ? 'You found the treasure! Keep exploring and try every game.'
+    : sealKey ? `🔒 Clue ${G.clue + 1} is sealed! Win “${STATIONS[sealKey].name}” to open it. Goal: ${GOALS[sealKey].goal}`
+      : CLUES[shown].text;
   $('badgeRow').innerHTML = Object.values(STATIONS).map(s => `<span class="${G.badges.has(s.badge) ? 'on' : ''}" title="${s.badgeName}">${s.badge}</span>`).join('');
   scrolls.forEach((s, i) => { if (s) s.visible = G.phase !== 'start' && i === G.clue; });
   chest.visible = G.clue >= CLUES.length;
@@ -226,7 +262,19 @@ function showClue(i, fresh = false) {
     buttons: [['🔊 Read it to me', () => speak(CLUES[i].text)], [last && fresh ? 'Find the treasure! ▶' : 'Let’s go! ▶', closeModal, true]],
   });
 }
+function sealedClue(i) {
+  const key = SEAL[i], st = STATIONS[key];
+  G.sealed = i;
+  updateQuest();
+  modal({
+    icon: '🔒', scroll: true, say: true,
+    title: `Clue ${i + 1} is sealed!`,
+    text: `The Park Keeper sealed this scroll with wax. To break the seal you must win “${st.name}”.\n\n🎯 Goal: ${GOALS[key].goal}\n\n${GOALS[key].how}`,
+    buttons: [['Not yet', closeModal], ['Play now ▶', () => startGame(key, false), true]],
+  });
+}
 function findClue(i) {
+  G.sealed = null;
   G.clueShown = i;       // read the riddle on this scroll…
   G.clue = i + 1;        // …which leads to the next scroll (or, after the last one, the treasure)
   updateQuest();
@@ -250,7 +298,7 @@ function openChest() {
   for (let i = 0; i < 40; i++) world.splashes.emit(chest.position.x, chest.position.y + 0.5, chest.position.z, 1, 1.2, 3, chest.position.y);
   setTimeout(() => modal({
     icon: '🌰', title: 'You found the treasure!',
-    text: `Inside the chest is the Park Keeper's GOLDEN ACORN!\n\nTime: ${Math.floor(secs / 60)} min ${secs % 60} s\nBadges: ${G.badges.size} of 4 ${[...G.badges].join(' ')}\n\n${G.badges.size < 4 ? 'Can you earn all four badges? Look for the signposts!' : 'Amazing — you earned every badge!'}`,
+    text: `Inside the chest is the Park Keeper's GOLDEN ACORN!\n\nTime: ${Math.floor(secs / 60)} min ${secs % 60} s\nBadges: ${G.badges.size} of 5 ${[...G.badges].join(' ')}\n\n${G.badges.size < 5 ? 'Can you earn all five badges? Look for the signposts!' : 'Amazing — you earned every badge!'}`,
     say: true,
     buttons: [['Keep exploring ▶', () => { updateQuest(); closeModal(); }, true], ['Play again ↺', () => location.reload()]],
   }), 1400);
@@ -358,7 +406,7 @@ const mgUI = {
     document.body.classList.add('in-mg');
     document.exitPointerLock?.();
     $('mgTitle').textContent = title; $('mgHelp').textContent = help;
-    $('mgStat').textContent = ''; $('mgTime').textContent = ''; $('mgMsg').textContent = '';
+    $('mgStat').textContent = ''; $('mgTime').textContent = ''; $('mgMsg').textContent = ''; $('mgGoal').textContent = '';
     this.bar(false); this.buttons([]);
   },
   close() { document.body.classList.remove('in-mg'); this.buttons([]); },
@@ -383,12 +431,28 @@ const mgUI = {
   msg(t, color = '') { $('mgMsg').textContent = t; $('mgMsg').style.color = color; },
 };
 let MG = null; // active mini-game
-function startGame(key) {
-  G.phase = 'mg';
+function startGame(key, intro = true) {
   const st = STATIONS[key];
+  if (intro) {
+    return modal({
+      icon: st.icon, title: st.name, say: true,
+      text: `🎯 Goal: ${GOALS[key].goal}\n\n${GOALS[key].how}`,
+      buttons: [['Not now', closeModal], ['Start ▶', () => startGame(key, false), true]],
+    });
+  }
+  speechSynthesis?.cancel?.();
+  show('hud');
+  if (!G.ret) G.ret = { pos: P.pos.clone(), yaw: P.yaw, pitch: P.pitch };
+  G.phase = 'mg';
   MG = GAMES[key]();
   MG.key = key;
   MG.start(st);
+  $('mgGoal').textContent = `🎯 ${GOALS[key].goal}`;
+}
+function restorePlayer() {
+  if (!G.ret) return;
+  P.pos.copy(G.ret.pos); P.yaw = G.ret.yaw; P.pitch = G.ret.pitch;
+  G.ret = null;
 }
 function endGame(won, summary) {
   const key = MG.key;
@@ -401,15 +465,26 @@ function endGame(won, summary) {
   if (won) G.badges.add(st.badge);
   updateQuest();
   if (won) confetti(120);
+  const sealedHere = G.sealed != null && G.sealed === G.clue && SEAL[G.sealed] === key;
+  const again = ['Try again ↺', () => startGame(key, false)];
+  let buttons;
+  if (won && sealedHere) {
+    const i = G.sealed;
+    buttons = [['Break the seal & read clue 📜', () => { restorePlayer(); findClue(i); }, true]];
+  } else if (sealedHere) {
+    buttons = [again, ['Later ▶', () => { restorePlayer(); closeModal(); }]];
+  } else {
+    buttons = [[won ? 'Play again ↺' : 'Try again ↺', () => startGame(key, false)], ['Keep exploring ▶', () => { restorePlayer(); closeModal(); }, true]];
+  }
   modal({
     icon: won ? '🏅' : '🙂',
-    title: won ? (first ? `Badge earned: ${st.badgeName}!` : 'Great job!') : 'Good try!',
-    text: summary,
+    title: won ? (first ? `Badge earned: ${st.badgeName}!` : 'Great job!') : 'Not quite!',
+    text: `${won ? '' : `🎯 Goal: ${GOALS[key].goal}\n\n`}${summary}${won && sealedHere ? '\n\nThe wax seal cracks open…' : ''}`,
     say: true,
-    buttons: [['Play again ↺', () => { closeModal(); startGame(key); }], ['Keep exploring ▶', closeModal, true]],
+    buttons,
   });
 }
-function quitGame() { if (!MG) return; MG.cleanup?.(); MG = null; camOverride = null; mgUI.close(); G.phase = 'play'; if (!isTouch) world.renderer.domElement.requestPointerLock?.(); }
+function quitGame() { if (!MG) return; MG.cleanup?.(); MG = null; camOverride = null; mgUI.close(); restorePlayer(); updateQuest(); G.phase = 'play'; if (!isTouch) world.renderer.domElement.requestPointerLock?.(); }
 $('mgQuit').addEventListener('click', quitGame);
 const lockView = st => { P.pos.copy(st.pos); P.yaw = st.yaw ?? P.yaw; P.pitch = st.pitch ?? P.pitch; };
 
@@ -417,10 +492,12 @@ const lockView = st => { P.pos.copy(st.pos); P.yaw = st.yaw ?? P.yaw; P.pitch = 
 function feedGame() {
   const CENTER = V(-7.2, 0, 84.4);
   const birds = [], crumbs = [];
-  const styles = ['sparrow', 'robin', 'bluetit', 'sparrow', 'finch', 'pigeon', 'sparrow', 'pigeon'];
+  const styles = ['sparrow', 'robin', 'bluetit', 'sparrow', 'finch', 'pigeon', 'sparrow', 'robin', 'finch', 'pigeon'];
+  const NOTICE = 3;         // birds only notice crumbs this close
+  const hungry = o => !o.fed || o.greedy;
   const heartTex = canvasTex(64, 64, g => { g.font = '52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('❤️', 32, 36); });
   const crumbGeo = new THREE.SphereGeometry(0.025, 6, 4), crumbMat = new THREE.MeshStandardMaterial({ color: '#d9b070' });
-  let time = 45, fed = 0;
+  let time = 35, fed = 0, handfuls = 14;
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(V(0, 1, 0), -heightAt(CENTER.x, CENTER.z));
   const onTap = e => {
@@ -429,8 +506,10 @@ function feedGame() {
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, world.camera);
     const hit = ray.ray.intersectPlane(plane, V(0, 0, 0));
-    if (!hit || hit.distanceTo(CENTER) > 6.5) return mgUI.msg('Throw the crumbs closer to the birds!', '#b05a1a');
-    for (let k = 0; k < 3; k++) {
+    if (handfuls <= 0) return mgUI.msg('No crumbs left in your bag!', '#b05a1a');
+    if (!hit || hit.distanceTo(CENTER) > 7.5) return mgUI.msg('Too far! Throw the crumbs closer to the birds.', '#b05a1a');
+    handfuls--;
+    for (let k = 0; k < 2; k++) {
       const m = new THREE.Mesh(crumbGeo, crumbMat);
       const to = hit.clone().add(V((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4));
       const from = world.camera.position.clone().add(V(0, -0.4, 0));
@@ -442,22 +521,22 @@ function feedGame() {
   return {
     start(st) {
       lockView(st);
-      mgUI.open('🐦 Feed the Birds', isTouch ? 'Tap the ground to throw crumbs. Feed every bird!' : 'Click the ground to throw crumbs. Feed every bird!');
+      mgUI.open('🐦 Feed the Birds', isTouch ? 'Tap the ground right next to a hungry bird. Hearts = fed. Pigeons are greedy!' : 'Click the ground right next to a hungry bird. Hearts = fed. Pigeons are greedy!');
       styles.forEach((s, i) => {
         const b = new Bird(s, s === 'pigeon' ? 1.9 : 1.5);
         const a = (i / styles.length) * Math.PI * 2;
-        const p = CENTER.clone().add(V(Math.cos(a) * 4, 0, Math.sin(a) * 3));
+        const p = CENTER.clone().add(V(Math.cos(a) * 3.6, 0, Math.sin(a) * 2.8));
         b.group.position.set(p.x, heightAt(p.x, p.z), p.z);
         world.scene.add(b.group);
         const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false }));
         heart.scale.setScalar(0.35); heart.visible = false; world.scene.add(heart);
-        birds.push({ b, fed: false, target: null, eat: 0, heart, heartT: 0, wander: p.clone(), ph: Math.random() * 10 });
+        birds.push({ b, fed: false, greedy: s === 'pigeon', target: null, eat: 0, heart, heartT: 0, wander: p.clone(), ph: Math.random() * 10 });
       });
       window.addEventListener('pointerdown', onTap);
     },
     update(dt, now) {
       time -= dt;
-      $('mgStat').textContent = `Fed: ${fed} / ${birds.length}`;
+      $('mgStat').textContent = `Fed: ${fed} / ${birds.length} · 🍞 ${handfuls}`;
       $('mgTime').textContent = `⏱ ${Math.max(0, Math.ceil(time))}`;
       for (const c of crumbs) {
         if (c.landed) continue;
@@ -478,8 +557,8 @@ function feedGame() {
           }
           continue;
         }
-        if (!o.fed && !o.target) {
-          let best = null, bd = 6.5;
+        if (hungry(o) && !o.target) {
+          let best = null, bd = NOTICE;
           for (const c of crumbs) {
             if (!c.landed || c.eaten || crumbs.some(x => x === c && birds.some(bb => bb.target === c))) continue;
             const d = g.position.distanceTo(c.m.position);
@@ -490,7 +569,7 @@ function feedGame() {
         const goal = o.target ? o.target.m.position : o.wander;
         const dx = goal.x - g.position.x, dz = goal.z - g.position.z, d = Math.hypot(dx, dz);
         if (d > 0.12) {
-          const sp = o.target ? 2.2 : 0.4;
+          const sp = o.target ? (o.greedy ? 2.6 : 2.0) : 1.0;
           g.position.x += (dx / d) * Math.min(d, sp * dt);
           g.position.z += (dz / d) * Math.min(d, sp * dt);
           g.rotation.y = Math.atan2(dx, dz);
@@ -499,7 +578,7 @@ function feedGame() {
           o.b.peck(0); o.b.fold();
         } else if (o.target) { o.eat = 0.9; }
         else {
-          o.wander.copy(CENTER).add(V((Math.random() - 0.5) * 7, 0, (Math.random() - 0.5) * 5));
+          o.wander.copy(CENTER).add(V((Math.random() - 0.5) * 7, 0, (Math.random() - 0.5) * 5.5));
           o.b.peck(Math.max(0, Math.sin(now / 300 + o.ph)) * 0.6);
         }
         if (o.heartT > 0) {
@@ -509,8 +588,10 @@ function feedGame() {
           o.heart.material.opacity = Math.min(1, o.heartT);
         } else o.heart.visible = false;
       }
-      if (fed >= birds.length) endGame(true, `You fed all ${birds.length} birds! They chirp a happy song for you.`);
-      else if (time <= 0) endGame(false, `You fed ${fed} of ${birds.length} birds. Throw crumbs right next to the hungry birds!`);
+      const crumbsLeft = crumbs.some(c => !c.eaten) || birds.some(o => o.eat > 0);
+      if (fed >= birds.length) endGame(true, `You fed all ${birds.length} birds with ${handfuls} handful${handfuls === 1 ? '' : 's'} to spare! They chirp a happy song for you.`);
+      else if (time <= 0) endGame(false, `You fed ${fed} of ${birds.length} birds before time ran out. Throw crumbs right next to the hungry birds — not near the pigeons!`);
+      else if (handfuls <= 0 && !crumbsLeft) endGame(false, `You ran out of crumbs after feeding ${fed} of ${birds.length} birds. Aim each handful right beside a bird with no heart yet!`);
     },
     cleanup() {
       window.removeEventListener('pointerdown', onTap);
@@ -522,7 +603,8 @@ function feedGame() {
 
 // ---------------------------------------------------------------- 2. climb the oak
 function climbGame() {
-  let p = 0, last = null, time = 0, acorn = null, nextAcorn = 4, shake = 0;
+  const LIMIT = 35;
+  let p = 0, last = null, time = 0, acorn = null, nextAcorn = 3, shake = 0;
   const tAt = k => OAK_SPIN.t0 + k * (OAK_SPIN.t1 - OAK_SPIN.t0);
   const pos = V(0, 0, 0), look = V(0, 0, 0);
   const step = side => {
@@ -531,8 +613,8 @@ function climbGame() {
       if (acorn) { acorn = null; mgUI.msg('Phew! You held on tight. 💪'); bigToast('Safe!', 800); }
       return;
     }
-    if (side === last) { p = Math.max(0, p - 0.015); shake = 0.3; mgUI.msg('Oops, you slipped! Use left, then right.', '#b05a1a'); }
-    else { p = Math.min(1, p + 0.017); shake = 0.12; mgUI.msg(''); }
+    if (side === last) { p = Math.max(0, p - 0.03); shake = 0.3; mgUI.msg('Oops, you slipped! Use left, then right.', '#b05a1a'); }
+    else { p = Math.min(1, p + 0.0125); shake = 0.12; mgUI.msg(''); }
     last = side;
   };
   const onKey = e => {
@@ -544,7 +626,7 @@ function climbGame() {
   return {
     start(st) {
       lockView(st);
-      mgUI.open('🌳 Climb the Great Oak', isTouch ? 'Tap LEFT, RIGHT, LEFT, RIGHT to climb. When an acorn falls, tap HOLD ON!' : 'Press ← then → (or A then D) to climb. When an acorn falls, press ↓ (or S) to hold on!');
+      mgUI.open('🌳 Climb the Great Oak', isTouch ? 'Tap LEFT, RIGHT, LEFT, RIGHT to climb. When an acorn falls, tap HOLD ON fast!' : 'Press ← then → (or A then D) to climb. When an acorn falls, press ↓ (or S) fast to hold on!');
       mgUI.buttons([['✋ Left', () => step('L')], ['🤲 Hold on', () => step('hold')], ['Right ✋', () => step('R')]]);
       window.addEventListener('keydown', onKey);
       camOverride = cam => {
@@ -559,17 +641,18 @@ function climbGame() {
       time += dt;
       shake = Math.max(0, shake - dt);
       $('mgStat').textContent = `Height: ${Math.round(2 + p * 17.6)} m`;
-      $('mgTime').textContent = `⏱ ${Math.floor(time)} s`;
+      $('mgTime').textContent = `⏱ ${Math.max(0, Math.ceil(LIMIT - time))}`;
       this.bar = true;
       mgUI.bar(true, { needle: p, label: p < 0.2 ? '🐿️ squirrel' : p < 0.5 ? '🐣 nest' : p < 0.95 ? '🪁 kite' : '🪁 kite!' });
       if (!acorn) {
         nextAcorn -= dt;
-        if (nextAcorn <= 0 && p > 0.08 && p < 0.97) { acorn = { t: 1.3 }; nextAcorn = 3.5 + Math.random() * 3; bigToast('🌰 Acorn! Hold on!', 1100); mgUI.msg('🌰 Quick — hold on!', '#b05a1a'); }
+        if (nextAcorn <= 0 && p > 0.05 && p < 0.98) { acorn = { t: 0.8 }; nextAcorn = 2.2 + Math.random() * 2; bigToast('🌰 Acorn! Hold on!', 800); mgUI.msg('🌰 Quick — hold on!', '#b05a1a'); }
       } else {
         acorn.t -= dt;
-        if (acorn.t <= 0) { acorn = null; p = Math.max(0, p - 0.06); shake = 0.6; mgUI.msg('Bonk! The acorn knocked you down a bit.', '#b05a1a'); }
+        if (acorn.t <= 0) { acorn = null; p = Math.max(0, p - 0.08); shake = 0.6; mgUI.msg('Bonk! The acorn knocked you down a bit.', '#b05a1a'); }
       }
       if (p >= 1) endGame(true, `You climbed 20 metres to the very top in ${Math.round(time)} seconds and rescued the stuck kite! 🪁`);
+      else if (time >= LIMIT) endGame(false, `Time's up! You reached ${Math.round(2 + p * 17.6)} m of the 20 m. Keep a steady left-right rhythm and hold on as soon as an acorn falls.`);
     },
     cleanup() { window.removeEventListener('keydown', onKey); },
   };
@@ -577,14 +660,15 @@ function climbGame() {
 
 // ---------------------------------------------------------------- 3. go fishing
 const FISH = [
-  { name: 'Minnow', em: '🐟', min: 5, max: 9, color: '#8a8a6a', speed: 1.4, zone: 0.24 },
-  { name: 'Stickleback', em: '🐟', min: 4, max: 8, color: '#7a8a5a', speed: 1.6, zone: 0.22 },
-  { name: 'Roach', em: '🐟', min: 14, max: 24, color: '#b0b0a0', speed: 1.9, zone: 0.19 },
-  { name: 'Perch', em: '🐠', min: 15, max: 28, color: '#8aa04a', speed: 2.1, zone: 0.17 },
-  { name: 'Brown Trout', em: '🐠', min: 22, max: 40, color: '#9a7a4a', speed: 2.5, zone: 0.14 },
+  { name: 'Minnow', em: '🐟', min: 5, max: 9, color: '#8a8a6a', speed: 1.9, zone: 0.18 },
+  { name: 'Stickleback', em: '🐟', min: 4, max: 8, color: '#7a8a5a', speed: 2.1, zone: 0.17 },
+  { name: 'Roach', em: '🐟', min: 14, max: 24, color: '#b0b0a0', speed: 2.4, zone: 0.15 },
+  { name: 'Perch', em: '🐠', min: 15, max: 28, color: '#8aa04a', speed: 2.7, zone: 0.13 },
+  { name: 'Brown Trout', em: '🐠', min: 22, max: 40, color: '#9a7a4a', speed: 3.1, zone: 0.11 },
 ];
 function fishGame() {
-  let state = 'ready', timer = 0, caught = 0, time = 90, fish = null, needle = 0, zone = [0.4, 0.6], log = [];
+  const GOAL = 5;
+  let state = 'ready', timer = 0, caught = 0, time = 75, fish = null, needle = 0, zone = [0.4, 0.6], log = [], nibble = 0, nextNibble = 0;
   const rod = new THREE.Group();
   const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#7a4a2a' }));
   rodMesh.position.y = 0.75; rod.add(rodMesh);
@@ -605,7 +689,7 @@ function fishGame() {
       const s = (Math.random() - 0.5) * 3;
       landing.copy(fishBank.P).addScaledVector(fishBank.T, s).addScaledVector(fishBank.N, (Math.random() - 0.5) * 1.2);
       landing.y = WATER_Y + 0.02;
-      mgUI.msg('Splash! Now wait…');
+      mgUI.msg('Splash! Now wait… don’t fall for the nibbles!');
     } else if (state === 'bite') {
       state = 'reel'; fish = FISH[Math.floor(Math.random() ** 1.6 * FISH.length)];
       const w = fish.zone; const z0 = 0.1 + Math.random() * (0.8 - w); zone = [z0, z0 + w]; timer = 0;
@@ -626,7 +710,9 @@ function fishGame() {
       }
       state = 'rest'; timer = 0;
     } else if (state === 'wait') {
-      mgUI.msg('Too early! Wait for the bobber to dip.', '#b05a1a');
+      // striking at a nibble (or at nothing) scares the fish away
+      state = 'rest'; timer = 0;
+      mgUI.msg(nibble > 0 ? 'That was only a nibble — you scared the fish away!' : 'Too early! The fish swam away. Wait for “Strike!”.', '#b05a1a');
     }
   };
   const onKey = e => { if (!e.repeat && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); act(); } };
@@ -638,14 +724,14 @@ function fishGame() {
       world.camera.add(rod);
       world.scene.add(bobber, line);
       bobber.visible = false;
-      mgUI.open('🎣 Go Fishing', isTouch ? 'Tap CAST. When the bobber dips, tap STRIKE fast! Then stop the arrow in the green.' : 'Click or press Space to cast. When the bobber dips — strike! Then stop the arrow in the green.');
+      mgUI.open('🎣 Go Fishing', isTouch ? 'Tap CAST. Ignore the little nibbles — when it says STRIKE, tap fast! Then stop the arrow in the green.' : 'Click or press Space to cast. Ignore the little nibbles — when it says STRIKE, strike fast! Then stop the arrow in the green.');
       mgUI.buttons([['🎣 Cast / Strike', act, true]]);
       window.addEventListener('keydown', onKey);
       window.addEventListener('pointerdown', onClick);
     },
     update(dt, now) {
       time -= dt; timer += dt;
-      $('mgStat').textContent = `Fish: ${caught} / 3`;
+      $('mgStat').textContent = `Fish: ${caught} / ${GOAL}`;
       $('mgTime').textContent = `⏱ ${Math.max(0, Math.ceil(time))}`;
       tip.getWorldPosition(tipW);
       if (state === 'ready') { bobber.visible = false; mgUI.bar(false); }
@@ -654,25 +740,31 @@ function fishGame() {
         bobber.visible = true;
         bobber.position.lerpVectors(tipW, landing, k);
         bobber.position.y += Math.sin(k * Math.PI) * 0.8;
-        if (k >= 1) { state = 'wait'; timer = 0; this.wait = 2 + Math.random() * 3.5; ripples.add(landing.x, landing.z, 0.6, world.time); }
+        if (k >= 1) { state = 'wait'; timer = 0; this.wait = 2 + Math.random() * 3.5; nibble = 0; nextNibble = 0.6 + Math.random() * 1.2; ripples.add(landing.x, landing.z, 0.6, world.time); }
       }
       if (state === 'wait' || state === 'bite') {
         bobber.position.copy(landing);
         bobber.position.y = WATER_Y + Math.sin(now / 300) * 0.01;
-        if (state === 'wait' && timer > this.wait) { state = 'bite'; timer = 0; bigToast('❗ Strike!', 900); mgUI.msg('❗ It’s biting — strike now!', '#c0302a'); }
+        if (state === 'wait') {
+          // fake-out nibbles: a small twitch that is NOT a bite
+          nibble = Math.max(0, nibble - dt);
+          if (timer > nextNibble && timer < this.wait - 0.5) { nibble = 0.35; nextNibble = timer + 0.9 + Math.random() * 1.4; ripples.add(landing.x, landing.z, 0.25, world.time); }
+          if (nibble > 0) bobber.position.y = WATER_Y - 0.015 + Math.sin(now / 35) * 0.012;
+        }
+        if (state === 'wait' && timer > this.wait) { state = 'bite'; timer = 0; bigToast('❗ Strike!', 700); mgUI.msg('❗ It’s biting — strike now!', '#c0302a'); }
         if (state === 'bite') {
           bobber.position.y = WATER_Y - 0.06 + Math.sin(now / 40) * 0.03;
           if (Math.random() < dt * 8) ripples.add(landing.x, landing.z, 0.4, world.time);
-          if (timer > 1.2) { state = 'rest'; timer = 0; mgUI.msg('Too slow — the fish swam away. Try again!', '#b05a1a'); }
+          if (timer > 0.75) { state = 'rest'; timer = 0; mgUI.msg('Too slow — the fish swam away. Try again!', '#b05a1a'); }
         }
       }
       if (state === 'reel') {
         needle = 0.5 + 0.5 * Math.sin(timer * fish.speed * 2.4);
         mgUI.bar(true, { zone, needle, label: 'reel it in!' });
         bobber.position.y = WATER_Y - 0.08 + Math.sin(now / 30) * 0.04;
-        if (timer > 6) { state = 'rest'; timer = 0; mgUI.msg('The fish got tired of waiting and swam off!', '#b05a1a'); }
+        if (timer > 4) { state = 'rest'; timer = 0; mgUI.msg('The fish got tired of waiting and swam off!', '#b05a1a'); }
       }
-      if (state === 'rest') { mgUI.bar(false); bobber.visible = false; if (timer > 1.6) { state = 'ready'; mgUI.msg(caught < 3 ? 'Cast again!' : ''); } }
+      if (state === 'rest') { mgUI.bar(false); bobber.visible = false; if (timer > 1.6) { state = 'ready'; mgUI.msg(caught < GOAL ? 'Cast again!' : ''); } }
       line.visible = bobber.visible;
       if (bobber.visible) line.geometry.setFromPoints([tipW, bobber.position]);
       if (jumper) {
@@ -683,8 +775,8 @@ function fishGame() {
         jumper.f.swim(now / 1000, 2);
         if (k >= 1) { world.splashes.emit(landing.x, WATER_Y, landing.z, 14, 1, 1.5, WATER_Y); world.scene.remove(jumper.f.group); jumper = null; }
       }
-      if (caught >= 3 && !jumper) endGame(true, `You caught 3 fish and let them all go home:\n${log.join('\n')}`);
-      else if (time <= 0 && state !== 'reel') endGame(false, caught ? `You caught ${caught} fish:\n${log.join('\n')}\nCatch 3 to earn the badge!` : 'No fish this time. Strike as soon as the bobber dips!');
+      if (caught >= GOAL && !jumper) endGame(true, `You caught ${GOAL} fish and let them all go home:\n${log.join('\n')}`);
+      else if (time <= 0 && state !== 'reel') endGame(false, caught ? `You caught ${caught} of ${GOAL} fish:\n${log.join('\n')}` : 'No fish this time. Ignore the nibbles and strike the moment you see “Strike!”.');
     },
     cleanup() {
       window.removeEventListener('keydown', onKey);
@@ -698,6 +790,7 @@ function fishGame() {
 
 // ---------------------------------------------------------------- 4. skip stones
 function skipGame() {
+  const TARGET = 7, BEST_ANGLE = 12;
   let state = 'power', timer = 0, power = 0, angle = 0, throws = 5, best = 0, flight = null;
   const ripples = new Ripples([world.pondMesh.material]);
   const stone = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6), new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.6 }));
@@ -708,9 +801,9 @@ function skipGame() {
   };
   function throwStone() {
     state = 'fly';
-    // best angle is about 15° (nearly flat); steeper throws plop straight in
-    const quality = clamp(1 - Math.abs(angle - 15) / 22);
-    const skips = angle > 38 ? 0 : Math.round(clamp(power * 9 * (0.35 + 0.65 * quality), 0, 10));
+    // best angle is about 12° (nearly flat); steeper throws plop straight in
+    const quality = clamp(1 - Math.abs(angle - BEST_ANGLE) / 14);
+    const skips = angle > 32 ? 0 : Math.round(clamp(power * 9 * (0.3 + 0.7 * quality), 0, 10));
     const dir = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     const start = world.camera.position.clone().add(V(0, -0.5, 0)).addScaledVector(dir, 0.6);
     const pts = []; let d = 4.2 + power * 4; let hop = d * 0.8;
@@ -729,7 +822,7 @@ function skipGame() {
     start(st) {
       lockView(st);
       world.scene.add(stone); stone.visible = false;
-      mgUI.open('🪨 Skip Stones', isTouch ? 'Tap THROW to stop the power bar, then tap again to choose a FLAT angle.' : 'Click or press Space to stop the power bar, then again to choose a FLAT angle.');
+      mgUI.open('🪨 Skip Stones', isTouch ? 'Tap THROW to stop the power bar in the green, then tap again to stop the angle in the green.' : 'Click or press Space to stop the power bar in the green, then again to stop the angle in the green.');
       mgUI.buttons([['🪨 Throw', act, true]]);
       window.addEventListener('keydown', onKey);
       window.addEventListener('pointerdown', onClick);
@@ -737,10 +830,10 @@ function skipGame() {
     },
     update(dt) {
       timer += dt;
-      $('mgStat').textContent = `Best: ${best} skips`;
+      $('mgStat').textContent = `Best: ${best} / ${TARGET} skips`;
       $('mgTime').textContent = `Stones left: ${throws}`;
-      if (state === 'power') { power = 0.5 - 0.5 * Math.cos(timer * 3.2); mgUI.bar(true, { zone: [0.75, 1], needle: power, label: 'POWER' }); }
-      if (state === 'angle') { angle = 45 * (0.5 - 0.5 * Math.cos(timer * 3.6)); mgUI.bar(true, { zone: [0.15, 0.5], needle: angle / 45, label: `ANGLE ${Math.round(angle)}° — flat ⟵ ⟶ steep` }); }
+      if (state === 'power') { power = 0.5 - 0.5 * Math.cos(timer * 4.6); mgUI.bar(true, { zone: [0.88, 1], needle: power, label: 'POWER' }); }
+      if (state === 'angle') { angle = 45 * (0.5 - 0.5 * Math.cos(timer * 5)); mgUI.bar(true, { zone: [(BEST_ANGLE - 5) / 45, (BEST_ANGLE + 5) / 45], needle: angle / 45, label: `ANGLE ${Math.round(angle)}° — flat ⟵ ⟶ steep` }); }
       if (state === 'fly') {
         mgUI.bar(false);
         const f = flight;
@@ -754,7 +847,7 @@ function skipGame() {
           if (a) { ripples.add(a.x, a.z, 1.2, world.time); world.splashes.emit(a.x, WATER_Y, a.z, 16, 0.8, 1.6, WATER_Y); }
           best = Math.max(best, f.skips);
           bigToast(f.skips ? `${f.skips} skip${f.skips === 1 ? '' : 's'}!` : 'Plop!', 1300);
-          mgUI.msg(f.skips >= 5 ? '⭐ Brilliant throw!' : f.skips ? 'Nice! Throw harder and flatter for more skips.' : 'Plop! Try a flatter angle.');
+          mgUI.msg(f.skips >= TARGET ? '⭐ Brilliant throw!' : f.skips ? `${f.skips} skips — you need ${TARGET}. Stop both bars inside the green!` : 'Plop! Try a flatter angle.');
           state = 'done'; timer = 0;
         } else {
           const k = Math.min(1, f.t / segDur);
@@ -770,8 +863,8 @@ function skipGame() {
         }
       }
       if (state === 'done' && timer > 1.6) {
-        if (best >= 5) return endGame(true, `Your best throw skipped ${best} times! You are a Skipping Star.`);
-        if (throws <= 0) return endGame(false, `Your best throw skipped ${best} times. Get 5 skips to earn the badge — use lots of power and a flat angle!`);
+        if (best >= TARGET) return endGame(true, `Your stone skipped ${best} times! You are a Skipping Star.`);
+        if (throws <= 0) return endGame(false, `Your best throw skipped ${best} times — you need ${TARGET}. Stop the power bar right at the end and the angle bar in the green.`);
         state = 'power'; timer = 0; mgUI.msg('Choose your power!');
       }
     },
@@ -782,7 +875,75 @@ function skipGame() {
     },
   };
 }
-const GAMES = { feed: feedGame, climb: climbGame, fish: fishGame, skip: skipGame };
+// ---------------------------------------------------------------- 5. keepy-uppy
+function kickGame() {
+  const GOAL = 10, LIMIT = 60, TOP = 2.0;
+  let time = LIMIT, streak = 0, best = 0, state = 'serve', timer = 0, y = 1.2, vy = 0, cool = 0, spin = 0;
+  const ball = createFootball(0.14);
+  const base = V(0, 0, 0);
+  const grav = () => 3.2 * (1 + streak * 0.045);
+  const zoneH = () => Math.max(0.5, 0.8 - streak * 0.035);   // the kick window shrinks…
+  const serve = () => { state = 'up'; y = 0.9; vy = 2.2; timer = 0; };
+  const kick = () => {
+    if (state !== 'up' || cool > 0) return;
+    if (vy < 0 && y <= zoneH() && y > 0) {
+      streak++; best = Math.max(best, streak);
+      vy = Math.sqrt(2 * grav() * (1.25 + Math.random() * 0.6));   // …and each kick flies a different height
+      cool = 0.25; spin = 14;
+      mgUI.msg(streak >= GOAL ? '⭐ Ten in a row!' : ['Nice!', 'Keep going!', 'Great touch!', 'Again!'][streak % 4]);
+      bigToast(String(streak), 500);
+    } else {
+      miss(vy >= 0 ? 'Too early — wait for the ball to come down!' : 'Too early — let it drop into the green!');
+    }
+  };
+  function miss(text) {
+    if (streak) bigToast('Streak lost!', 900);
+    streak = 0; state = 'drop'; timer = 0;
+    mgUI.msg(text, '#b05a1a');
+  }
+  const onKey = e => { if (!e.repeat && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'ArrowUp' || e.code === 'KeyW')) { e.preventDefault(); kick(); } };
+  const onClick = e => { if (e.target === world.renderer.domElement) kick(); };
+  return {
+    start(st) {
+      lockView(st);
+      const dir = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+      base.copy(st.pos).addScaledVector(dir, 3.2);
+      base.y = heightAt(base.x, base.z) + 0.14;
+      ball.position.copy(base); world.scene.add(ball);
+      mgUI.open('⚽ Keepy-Uppy', isTouch ? 'Tap KICK when the ball falls into the green zone.' : 'Click or press Space when the ball falls into the green zone.');
+      mgUI.buttons([['⚽ Kick', kick, true]]);
+      window.addEventListener('keydown', onKey);
+      window.addEventListener('pointerdown', onClick);
+      mgUI.msg('Get ready…');
+    },
+    update(dt) {
+      time -= dt; timer += dt; cool = Math.max(0, cool - dt); spin = Math.max(0, spin - dt * 6);
+      $('mgStat').textContent = `In a row: ${streak} / ${GOAL} · best ${best}`;
+      $('mgTime').textContent = `⏱ ${Math.max(0, Math.ceil(time))}`;
+      if (state === 'serve' && timer > 0.9) { serve(); mgUI.msg('Kick when it drops into the green!'); }
+      if (state === 'up') {
+        vy -= grav() * dt; y += vy * dt;
+        if (y <= 0) { y = 0; miss('Too late — it hit the ground!'); }
+      }
+      if (state === 'drop') {
+        // the ball bounces away a little, then you pick it up
+        y = Math.max(0, Math.abs(Math.sin(timer * 7)) * 0.25 * Math.max(0, 1 - timer));
+        if (timer > 1.1) { state = 'serve'; timer = 0; mgUI.msg('Pick it up — go again!'); }
+      }
+      ball.position.set(base.x, base.y + y, base.z);
+      ball.rotation.x += dt * (2 + spin);
+      mgUI.bar(true, { zone: [0, zoneH() / TOP], needle: clamp(y / TOP), label: 'ball height' });
+      if (streak >= GOAL) return endGame(true, `${GOAL} keepy-ups in a row! Your best streak was ${best}. The football is very impressed.`);
+      if (time <= 0) return endGame(false, `Time's up! Your best streak was ${best} of ${GOAL}. Watch the ball and kick just as it drops into the green.`);
+    },
+    cleanup() {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onClick);
+      world.scene.remove(ball);
+    },
+  };
+}
+const GAMES = { feed: feedGame, climb: climbGame, fish: fishGame, kick: kickGame, skip: skipGame };
 
 // ------------------------------------------------------------ input: keyboard + mouse
 const canvas = $('world');
@@ -934,7 +1095,7 @@ function confetti(n = 140) {
   updateQuest();
   tick();
 })();
-window.__explore = { G, P, STATIONS, CLUES, scrolls, chest, startGame, findClue: i => findClue(i), get MG() { return MG; } };
+window.__explore = { G, P, STATIONS, CLUES, SEAL, scrolls, chest, startGame, sealedClue, currentInteract, findClue: i => findClue(i), get MG() { return MG; } };
 
 $('startBtn').addEventListener('click', () => {
   audio.start();
@@ -945,7 +1106,7 @@ $('startBtn').addEventListener('click', () => {
   updateQuest();
   modal({
     icon: '📜', scroll: true, say: true, title: 'Clue 1 of 6',
-    text: `Welcome, explorer! The Park Keeper has hidden a treasure in Willow Park.\n\n${CLUES[0].text}`,
+    text: `Welcome, explorer! The Park Keeper has hidden a treasure in Willow Park.\nEvery other clue is sealed — win the game beside it to break the seal.\n\n${CLUES[0].text}`,
     buttons: [['🔊 Read it to me', () => speak(CLUES[0].text)], ['Let’s go! ▶', closeModal, true]],
   });
 });
